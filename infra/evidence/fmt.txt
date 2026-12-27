@@ -1,0 +1,2 @@
+$ terraform fmt -check -recursive infra
+[código de salida: 0]

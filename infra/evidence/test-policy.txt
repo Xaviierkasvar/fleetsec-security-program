@@ -1,0 +1,7 @@
+$ infra/scripts/test-policy.sh
+OK    22 por IPv4 bloqueado
+OK    3389 por IPv6 bloqueado
+OK    rango que contiene 22 y 3389 bloqueado
+OK    todos los protocolos bloqueado
+OK    443 público no lo bloquea esta política
+[código de salida: 0]
