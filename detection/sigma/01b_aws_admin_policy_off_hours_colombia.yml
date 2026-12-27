@@ -1,0 +1,37 @@
+title: AWS AdministratorAccess Attached to IAM User Outside Business Hours (Colombia)
+id: 289245c0-6aff-4305-9540-3b657b2b348d
+status: experimental
+description: >-
+  Variante de la regla 1 con madrugada colombiana: 00:00-05:59 en America/Bogota (UTC-5 todo el año), es decir 05:00-10:59 UTC.
+references:
+  - https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachUserPolicy.html
+author: Francisco Castillo
+date: 2026-12-27
+tags:
+  - attack.privilege-escalation
+  - attack.persistence
+  - attack.t1098.003
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName: AttachUserPolicy
+    requestParameters.policyArn|endswith: ':policy/AdministratorAccess'
+  off_hours:
+    eventTime|hour:
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+  failed:
+    errorCode|exists: true
+  condition: selection and off_hours and not failed
+falsepositives:
+  - Ventana de mantenimiento aprobada; contrastar con el ticket de cambio
+  - Procedimiento break-glass documentado
+  - Automatización de aprovisionamiento desplegada fuera de horario
+level: high
