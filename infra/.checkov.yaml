@@ -1,0 +1,10 @@
+# Sin omisiones globales: cada excepción va en línea, junto a su recurso y con motivo.
+framework:
+  - terraform
+external-checks-dir:
+  - checkov/policies
+skip-path:
+  - checkov/fixtures
+  - \.terraform/
+download-external-modules: false
+compact: true
