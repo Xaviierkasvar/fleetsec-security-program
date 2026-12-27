@@ -1,0 +1,149 @@
+{
+  "version": "3.4.18",
+  "aprobados": 393,
+  "fallidos": 0,
+  "omitidos": 85,
+  "politica_propia_ejecutada": 12,
+  "omisiones": [
+    {
+      "check_id": "CKV2_AWS_3",
+      "recurso": "module.security_baseline.module.detection.aws_guardduty_detector.this",
+      "motivo": "Pide administración desde Organizations. Aquí se activa por región en una sola cuenta"
+    },
+    {
+      "check_id": "CKV2_AWS_32",
+      "recurso": "module.security_baseline.module.edge.aws_cloudfront_distribution.this",
+      "motivo": "Usa la política gestionada SecurityHeadersPolicy por ID, que Checkov no resuelve"
+    },
+    {
+      "check_id": "CKV2_AWS_47",
+      "recurso": "module.security_baseline.module.edge.aws_cloudfront_distribution.this",
+      "motivo": "La web ACL incluye KnownBadInputs (Log4j) en BLOCK. Checkov no sigue la referencia entre módulos"
+    },
+    {
+      "check_id": "CKV2_AWS_48",
+      "recurso": "module.security_baseline.module.config.aws_config_configuration_recorder.this",
+      "motivo": "Exige recursos globales en cada región, lo que los duplica. Se graban solo en la principal"
+    },
+    {
+      "check_id": "CKV2_AWS_5",
+      "recurso": "module.security_baseline.module.network.aws_security_group.alb",
+      "motivo": "Falso positivo. Se adjunta en otro submódulo a través de un output"
+    },
+    {
+      "check_id": "CKV2_AWS_5",
+      "recurso": "module.security_baseline.module.network.aws_security_group.app",
+      "motivo": "Falso positivo. Se adjunta en otro submódulo a través de un output"
+    },
+    {
+      "check_id": "CKV2_AWS_5",
+      "recurso": "module.security_baseline.module.network.aws_security_group.cache",
+      "motivo": "Falso positivo. Se adjunta en otro submódulo a través de un output"
+    },
+    {
+      "check_id": "CKV2_AWS_5",
+      "recurso": "module.security_baseline.module.network.aws_security_group.data",
+      "motivo": "Falso positivo. Se adjunta en otro submódulo a través de un output"
+    },
+    {
+      "check_id": "CKV2_AWS_57",
+      "recurso": "module.security_baseline.module.cache.aws_secretsmanager_secret.url",
+      "motivo": "El token se rota a la vez en ElastiCache y aquí subiendo token_version. Una rotación solo del secreto los desincronizaría"
+    },
+    {
+      "check_id": "CKV2_AWS_57",
+      "recurso": "module.security_baseline.module.compute.aws_secretsmanager_secret.jwt",
+      "motivo": "Rotar la clave de firma invalida todas las sesiones. Se rota subiendo jwt_key_version, no por calendario"
+    },
+    {
+      "check_id": "CKV2_AWS_6",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "Falso positivo. Checkov no enlaza recursos hermanos con for_each. Lo comprueba terraform test (storage)"
+    },
+    {
+      "check_id": "CKV2_AWS_61",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "Falso positivo por for_each. Lo comprueba terraform test (storage)"
+    },
+    {
+      "check_id": "CKV2_AWS_62",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "La detección de acceso usa eventos de datos de CloudTrail y GuardDuty S3 Protection, no notificaciones del bucket"
+    },
+    {
+      "check_id": "CKV2_AWS_69",
+      "recurso": "module.security_baseline.module.database.aws_db_instance.this",
+      "motivo": "Falso positivo. rds.force_ssl=1 está en el parameter group y lo comprueba terraform test (database)"
+    },
+    {
+      "check_id": "CKV2_AWS_76",
+      "recurso": "module.security_baseline.module.edge.aws_lb.this",
+      "motivo": "KnownBadInputs (Log4j) está en BLOCK. La regla exige además AnonymousIpList, inútil aquí porque el origen siempre es CloudFront"
+    },
+    {
+      "check_id": "CKV_AWS_144",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "La copia entre regiones duplica el dato personal en otra jurisdicción. Se difiere a un análisis de transferencia (Ley 1581, art. 26)"
+    },
+    {
+      "check_id": "CKV_AWS_145",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "access-logs solo admite SSE-S3 por limitación del servicio. Los demás usan CMK y lo comprueba terraform test"
+    },
+    {
+      "check_id": "CKV_AWS_18",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "access-logs no puede registrarse a sí mismo. Los demás lo tienen y lo comprueba terraform test"
+    },
+    {
+      "check_id": "CKV_AWS_19",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "Falso positivo por for_each. Lo comprueba terraform test (storage)"
+    },
+    {
+      "check_id": "CKV_AWS_21",
+      "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
+      "motivo": "Falso positivo por for_each. Lo comprueba terraform test (storage)"
+    },
+    {
+      "check_id": "CKV_AWS_231",
+      "recurso": "module.security_baseline.module.network.aws_network_acl_rule.front_in",
+      "motivo": "El rango efímero contiene 3389, pero la regla 11 lo niega antes. Lo comprueba terraform test (network)"
+    },
+    {
+      "check_id": "CKV_AWS_252",
+      "recurso": "module.security_baseline.module.logging.aws_cloudtrail.this",
+      "motivo": "SNS por cada archivo entregado genera ruido. Las alertas salen de los metric filters"
+    },
+    {
+      "check_id": "CKV_AWS_305",
+      "recurso": "module.security_baseline.module.edge.aws_cloudfront_distribution.this",
+      "motivo": "Es una API, no hay objeto raíz"
+    },
+    {
+      "check_id": "CKV_AWS_31",
+      "recurso": "module.security_baseline.module.cache.aws_elasticache_replication_group.this",
+      "motivo": "Falso positivo. El token va en auth_token_wo, que esta versión no reconoce. Lo comprueba terraform test (cache)"
+    },
+    {
+      "check_id": "CKV_AWS_310",
+      "recurso": "module.security_baseline.module.edge.aws_cloudfront_distribution.this",
+      "motivo": "Un solo origen regional. La conmutación exige una segunda región, fuera del alcance"
+    },
+    {
+      "check_id": "CKV_AWS_374",
+      "recurso": "module.security_baseline.module.edge.aws_cloudfront_distribution.this",
+      "motivo": "La geo-restricción está en WAF, que admite excepciones. La nativa no"
+    },
+    {
+      "check_id": "CKV_AWS_378",
+      "recurso": "module.security_baseline.module.edge.aws_lb_target_group.app",
+      "motivo": "TLS termina en el ALB. El tramo interno solo lo alcanza el SG del ALB"
+    },
+    {
+      "check_id": "CKV_AWS_86",
+      "recurso": "module.security_baseline.module.edge.aws_cloudfront_distribution.this",
+      "motivo": "Usa registro estándar v2 (aws_cloudwatch_log_delivery), que esta regla no reconoce"
+    }
+  ]
+}

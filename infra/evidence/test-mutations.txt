@@ -1,0 +1,10 @@
+$ infra/scripts/test-mutations.sh
+OK    object-lock-governance
+OK    rds-publico
+OK    sg-abierto
+OK    cache-sin-tls
+OK    kms-sin-rotacion
+OK    iam-comodin
+OK    trail-una-region
+OK    guardduty-solo-high
+[código de salida: 0]

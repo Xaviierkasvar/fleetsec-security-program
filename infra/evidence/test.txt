@@ -1,0 +1,31 @@
+$ terraform test -no-color
+tests/access.tftest.hcl... in progress
+  run "network"... pass
+  run "iam"... pass
+  run "compute"... pass
+tests/access.tftest.hcl... tearing down
+tests/access.tftest.hcl... pass
+tests/data.tftest.hcl... in progress
+  run "kms"... pass
+  run "storage"... pass
+  run "database"... pass
+  run "cache"... pass
+tests/data.tftest.hcl... tearing down
+tests/data.tftest.hcl... pass
+tests/detection.tftest.hcl... in progress
+  run "logging"... pass
+  run "config"... pass
+  run "detection"... pass
+  run "waf_cloudfront"... pass
+tests/detection.tftest.hcl... tearing down
+tests/detection.tftest.hcl... pass
+tests/inputs.tftest.hcl... in progress
+  run "rechaza_una_sola_zona"... pass
+  run "rechaza_imagen_por_etiqueta"... pass
+  run "rechaza_rotacion_mayor_a_30_dias"... pass
+  run "rechaza_lista_de_amenazas_mal_formada"... pass
+tests/inputs.tftest.hcl... tearing down
+tests/inputs.tftest.hcl... pass
+
+Success! 15 passed, 0 failed.
+[código de salida: 0]
