@@ -1,0 +1,23 @@
+title: AWS CloudTrail Trail Deletion Attempt
+id: efd8d78f-f5d3-47b8-97a2-ab977e099091
+status: experimental
+description: >-
+  Intento de eliminar un trail de CloudTrail, haya tenido éxito o haya sido denegado por IAM o una SCP. El intento denegado también indica un atacante activo con intención anti-forense.
+references:
+  - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteTrail.html
+author: Francisco Castillo
+date: 2026-12-27
+tags:
+  - attack.defense-evasion
+  - attack.t1562.008
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName: DeleteTrail
+  condition: selection
+falsepositives:
+  - Desmontaje autorizado de un entorno; en producción debe tener ticket de cambio aprobado
+level: critical
