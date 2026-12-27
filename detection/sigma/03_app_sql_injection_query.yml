@@ -1,0 +1,39 @@
+title: SQL Injection Patterns in Application Query String
+id: d0a96657-b872-4b32-9f54-51cef55c6607
+status: experimental
+description: >-
+  Patrones de inyección SQL en el campo query (ya decodificado) de los logs JSON de la aplicación. Detecta el intento; el código de estado ayuda a valorar si tuvo éxito.
+references:
+  - https://owasp.org/www-community/attacks/SQL_Injection
+author: Francisco Castillo
+date: 2026-12-27
+tags:
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: application
+  product: fleetsec
+  service: api
+detection:
+  union_select:
+    query|re|i: '\bunion(\s|/\*[^*]*\*/)+((all|distinct)(\s|/\*[^*]*\*/)+)?select\b'
+  boolean_tautology:
+    query|re|i: '[''"]\s*\)*\s*(or|and)\s+\(*\s*([''"]?\w*[''"]?)\s*(=|like|<|>)\s*[''"]?\w*'
+  stacked_query:
+    query|re|i: ';\s*(drop|delete|insert|update|alter|create|truncate|exec|copy)\s'
+  comment_terminator:
+    query|re:
+      - '[''"][^''"]*(--|/\*)'
+      - '[''"]\s*#'
+  time_based:
+    query|re|i: '\b(pg_sleep|sleep|benchmark|waitfor\s+delay)\b\s*[(''"]'
+  schema_discovery:
+    query|contains:
+      - 'information_schema.'
+      - 'pg_catalog.'
+      - 'sqlite_master'
+  condition: 1 of them
+falsepositives:
+  - Pruebas de seguridad autorizadas (DAST del pipeline, pentest); filtrar por src_ip conocida
+  - Búsquedas de texto libre que contengan literalmente sintaxis SQL
+level: high
