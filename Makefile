@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help hooks test-hooks sigma ir-rehearsal
+.PHONY: help hooks test-hooks sigma ir-rehearsal iac
 
 help: ## Lista los comandos disponibles
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -15,3 +15,7 @@ sigma: ## Valida las reglas Sigma y las ejecuta contra eventos de prueba
 
 ir-rehearsal: ## Ensaya el playbook contra un AWS simulado
 	./ir/scripts/rehearse.sh
+
+iac: ## Valida Terraform, ejecuta sus pruebas y Checkov, y regenera las evidencias
+	./infra/scripts/init.sh
+	./infra/scripts/collect-evidence.sh
