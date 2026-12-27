@@ -10,10 +10,13 @@ Todos los puertos se publican solo en `127.0.0.1`.
 |---|---|---|---|
 | `app` | 8000 | por defecto | API segura |
 | `lab` | 8001 | por defecto | Gemela vulnerable. Nunca se despliega |
-| `db` | no publicado | por defecto | PostgreSQL 17; bases `fleetsec` y `fleetsec_lab` con roles distintos |
+| `db` | no publicado | por defecto | PostgreSQL 17 de `app` |
+| `lab-db` | no publicado | por defecto | PostgreSQL 17 exclusivo de `lab`, en red separada |
 | `redis` | no publicado | por defecto | Contadores de rate limiting |
-| `imds` | no publicado | por defecto | Mock de metadatos EC2 en 169.254.169.254, solo en la red de `lab` y `app` |
+| `imds` | no publicado | por defecto | Mock de metadatos EC2 en 169.254.169.254, solo en la red `metadata`, a la que se conectan `lab` y `app` |
 | `aws` | 5000 | por defecto | moto: AWS simulado |
+
+`docker-compose.yml` define `app`, `db` y `redis`, e incluye `lab/compose.yml`, que define `lab`, `lab-db`, `imds` y `aws`.
 
 ## API (idéntica en `app` y `lab`)
 
