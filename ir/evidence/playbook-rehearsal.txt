@@ -1,0 +1,41 @@
+OK       [P] Variables. Revisar una por una antes de continuar.
+SINTAXIS [0.1] usuario IAM del hallazgo de T+00:00
+SINTAXIS [0.1a] descargar los eventos de gestión de todas las regiones
+OK       [0.1b] Filtrar la actividad desde la IP del atacante
+OK       [0.2] Persistencia: qué se creó o modificó en IAM desde T0
+OK       [0.3] Ampliar el alcance con lo hallado
+OK       [0.4] SCP que bloquea persistencia y anti-forense, excepto al rol de respuesta
+OK       [0.v] La SCP está asociada a la cuenta
+OK       [1] Desactivar claves y eliminar el acceso a consola
+OK       [1.v] Sin claves activas ni contraseña
+OK       [2] Denegar todo y retirar los privilegios añadidos
+OK       [2.v] AWSDenyAll presente en todos y AdministratorAccess ausente en svc-monitoring
+OK       [3] Denegar tokens emitidos antes de este momento
+OK       [3.v] Política de revocación aplicada
+OK       [4.1] Resolver la IP interna a instancia y guardar el estado previo
+OK       [4.2] Sacar la instancia de su Auto Scaling Group para que no la reemplace ni la termine
+OK       [4.3] SG de cuarentena sin entrada ni salida, aplicado a cada interfaz
+OK       [4.4] Bloquear la IP del atacante en la NACL de cada subred afectada
+SINTAXIS [4.5] DNS Firewall para el dominio del hallazgo
+OK       [4.v] Todas las interfaces solo tienen el SG de cuarentena y la NACL deniega la IP
+OK       [5.1] Bucket WORM: Object Lock COMPLIANCE, cifrado y sin acceso público
+OK       [5.2] Snapshot de todos los volúmenes de cada instancia
+OK       [5.3] Copiar CloudTrail con sus digests, sellar lo recolectado con SHA-256 y subirlo
+SINTAXIS [5.4] hallazgos de GuardDuty e integridad de CloudTrail
+OK       [5.v] Snapshots completados, retención activa y contenido íntegro
+OK       [6] Localizar, guardar, detener y dar de baja
+OK       [6.v] La definición maliciosa está inactiva
+OK       [7] Añadir denegación explícita para las identidades comprometidas
+OK       [7.v] La denegación está en ambas políticas
+OK       [7.r] Restaurar las políticas originales
+OK       [5.r] Eliminar snapshots (requiere autorización escrita de Legal)
+SINTAXIS [4.5r] retirar DNS Firewall
+OK       [4.r] Restaurar SG originales, NACL y pertenencia al ASG
+OK       [3.r] Retirar la revocación
+OK       [2.r] Levantar la denegación
+OK       [1.r] Reactivar las claves que estaban activas
+OK       [0.r] Retirar el congelamiento
+
+Control negativo (la verificación falla si el paso no se aplicó): 0.v OK, 1.v OK, 2.v OK, 3.v OK, 7.v OK
+
+37 OK, 0 con fallo, 5 solo sintaxis
