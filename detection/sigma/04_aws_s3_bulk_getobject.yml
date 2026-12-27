@@ -1,0 +1,54 @@
+title: AWS S3 GetObject Successful Read
+id: 0beffaf1-7ba3-4c88-ac75-2f5e9c6395df
+name: aws_s3_getobject_success
+status: experimental
+description: >-
+  Regla base de la correlación de lectura masiva. No alerta por sí sola. Requiere eventos de datos
+  S3 habilitados en CloudTrail; sin ellos GetObject no se registra.
+references:
+  - https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html
+author: Francisco Castillo
+date: 2026-12-27
+tags:
+  - attack.collection
+  - attack.t1530
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: s3.amazonaws.com
+    eventName: GetObject
+  failed:
+    errorCode|exists: true
+  condition: selection and not failed
+falsepositives:
+  - Lectura normal de objetos; solo es relevante a través de la correlación
+level: informational
+---
+title: AWS S3 Bulk Object Download by Single Identity
+id: 686dcea2-f9dc-4874-aeff-96a82214d663
+status: experimental
+description: >-
+  Más de 100 GetObject con éxito en 5 minutos desde la misma identidad sobre el mismo bucket. Agrupa por ARN: cubre usuarios IAM y sesiones de rol.
+references:
+  - https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html
+author: Francisco Castillo
+date: 2026-12-27
+tags:
+  - attack.collection
+  - attack.t1530
+correlation:
+  type: event_count
+  rules:
+    - aws_s3_getobject_success
+  group-by:
+    - userIdentity.arn
+    - requestParameters.bucketName
+  timespan: 5m
+  condition:
+    gt: 100
+falsepositives:
+  - Procesos por lotes, analítica o copias de seguridad; mantener lista de identidades esperadas por bucket
+  - Migraciones de datos aprobadas
+level: high
