@@ -1,0 +1,55 @@
+{
+  "source": "ripestat-geo",
+  "ip": "185.220.101.22",
+  "url": "https://stat.ripe.net/data/maxmind-geo-lite/data.json?resource=185.220.101.22",
+  "queried_at": "2026-12-27T23:25:03+00:00",
+  "status": "ok",
+  "data": {
+    "messages": [],
+    "see_also": [],
+    "version": "1.0",
+    "data_call_name": "maxmind-geo-lite",
+    "data_call_status": "supported",
+    "cached": false,
+    "expiry": "2026-12-27T23:30:04.149809",
+    "query_id": "20261227232504-22d6b55b-3ce1-4f29-ac14-93110e7bc3d8",
+    "process_time": 49,
+    "server_id": "app161",
+    "build_version": "v0.13.4-2026.12.24",
+    "pipeline": "1595735",
+    "status": "ok",
+    "status_code": 200,
+    "time": "2026-12-27T23:25:04.151235",
+    "data": {
+      "located_resources": [
+        {
+          "resource": "185.220.101.22/32",
+          "locations": [
+            {
+              "country": "DE",
+              "city": "Brandenburg an der Havel",
+              "resources": [
+                "185.220.101.0/25"
+              ],
+              "latitude": 52.6171,
+              "longitude": 13.1207,
+              "covered_percentage": 100.0
+            }
+          ],
+          "unknown_percentage": 0
+        }
+      ],
+      "unknown_percentage": {
+        "v4": 0.0
+      },
+      "result_time": "2026-12-25T17:16:01",
+      "latest_time": "2026-12-25T17:16:01",
+      "earliest_time": "2026-12-25T17:16:01",
+      "parameters": {
+        "resource": "185.220.101.22/32",
+        "resolution": "raw",
+        "cache": null
+      }
+    }
+  }
+}

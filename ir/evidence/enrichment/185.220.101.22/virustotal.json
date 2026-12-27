@@ -1,0 +1,8 @@
+{
+  "source": "virustotal",
+  "ip": "185.220.101.22",
+  "url": "https://www.virustotal.com/api/v3/ip_addresses/185.220.101.22",
+  "queried_at": "2026-12-27T23:25:03+00:00",
+  "status": "pendiente de clave",
+  "requires": "VT_API_KEY"
+}
