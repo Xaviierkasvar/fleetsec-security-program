@@ -40,9 +40,32 @@ XML de viaje: `<trip><origin/><destination/><distance_km/></trip>`.
 
 Usuarios semilla ficticios: `admin@fleetsec.example`, `ana@fleetsec.example`, `beto@fleetsec.example`. Sus contraseñas se leen de `SEED_ADMIN_PASSWORD` y `SEED_USER_PASSWORD`.
 
-## Variables de entorno de `app`
+Respuestas: registro 201 `{id, email, full_name, role}`; `/me` añade `national_id` y `phone`; búsqueda `[{id, full_name}]`; importación 201 con el viaje completo; webhook `{status_code, content_type, body}`; documentos `application/octet-stream`. Un recurso ajeno o inexistente responde 404 en ambos casos.
 
-`DATABASE_URL`, `REDIS_URL`, `JWT_SIGNING_KEY` (mínimo 32 bytes; sin ella no arranca), `JWT_ISSUER`, `JWT_AUDIENCE`, `WEBHOOK_ALLOWED_HOSTS`, `DOCUMENTS_DIR`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_SECONDS`, `LOG_LEVEL`. `make env` genera un `.env` local con valores aleatorios; `.env.example` solo contiene nombres.
+## Variables de entorno
+
+`make env` ejecuta `scripts/gen-env.sh`, que genera un archivo local, excluido de Git y con permisos 600, con valores aleatorios. No hay que escribir ninguna a mano. Si se regenera cuando ya existe el volumen de la base de datos, antes hay que ejecutar `make down`.
+
+| Variable | Uso |
+|---|---|
+| `POSTGRES_PASSWORD` | Administrador de PostgreSQL; solo inicializa la base |
+| `APP_DB_PASSWORD` | Rol `fleetsec_app`, sin privilegios de superusuario |
+| `REDIS_PASSWORD` | Acceso a Redis |
+| `DATABASE_URL`, `REDIS_URL` | Conexiones de la aplicación |
+| `JWT_SIGNING_KEY` | Firma de tokens, mínimo 32 bytes. Sin ella la aplicación no arranca |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | Emisor y audiencia exigidos en cada token |
+| `WEBHOOK_ALLOWED_HOSTS` | Destinos permitidos. `host` autoriza 80 y 443; `host:puerto`, solo ese puerto |
+| `DOCUMENTS_DIR` | Carpeta de documentos |
+| `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_SECONDS` | Umbral y ventana del límite de autenticación |
+| `LOG_LEVEL` | Nivel de log |
+| `TRUSTED_PROXY_HOPS` | Proxies de confianza delante de la aplicación. `0`, por defecto: usa la IP de la conexión e ignora `X-Forwarded-For`. `N`: usa el valor N contando desde el final; si hay menos valores, la IP de la conexión |
+| `SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD` | Contraseñas de los usuarios ficticios |
+
+### Conexión en AWS
+
+En ECS la aplicación no recibe contraseña de base de datos. Con `DB_AUTH=iam` se ignora `DATABASE_URL` y se usan `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `AWS_REGION`: cada conexión nueva pide un token IAM y exige TLS con verificación del certificado. El valor por defecto, `DB_AUTH=password`, es el entorno local.
+
+El esquema y el rol de aplicación los crea la tarea única `migrator`, con el comando `python -m fleetsec.migrate`. Es la única que lee la credencial maestra, en `DB_MASTER_SECRET` (JSON con `username` y `password`). `REDIS_URL` llega desde Secrets Manager con esquema `rediss://`.
 
 ## Logs de aplicación
 
