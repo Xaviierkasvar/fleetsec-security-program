@@ -1,0 +1,4 @@
+sigma-cli==4.2.0
+pysigma==2.5.0
+pysigma-backend-sqlite==2.4.0
+pytest==9.2.0
