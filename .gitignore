@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.terraform/
+*.tfstate*
+*.tfplan
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+reports/
+.claude/
