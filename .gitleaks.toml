@@ -1,0 +1,17 @@
+title = "FleetSec"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "fleetsec-db-url-password"
+description = "Cadena de conexión a BD con contraseña embebida"
+regex = '''(?i)\b(?:postgres(?:ql)?(?:\+\w+)?|mysql(?:\+\w+)?|mongodb(?:\+srv)?|redis)://[^:\s/@]*:([^@\s'"${}<>]{6,})@'''
+secretGroup = 1
+keywords = ["postgres", "mysql", "mongodb", "redis"]
+
+[[rules]]
+id = "fleetsec-db-password-assignment"
+description = "Contraseña de BD asignada como literal"
+regex = '''(?i)\b(?:db|database|postgres|pg|mysql|rds)_?(?:password|passwd|pwd)\b["']?\s*[:=]\s*["']([^"'\s${}<>]{8,})["']'''
+secretGroup = 1
+keywords = ["password", "passwd", "pwd"]
