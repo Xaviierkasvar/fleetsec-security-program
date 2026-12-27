@@ -1,0 +1,8 @@
+{
+  "source": "abuseipdb",
+  "ip": "185.220.101.22",
+  "url": "https://api.abuseipdb.com/api/v2/check?ipAddress=185.220.101.22&maxAgeInDays=90",
+  "queried_at": "2026-12-27T23:25:03+00:00",
+  "status": "pendiente de clave",
+  "requires": "ABUSEIPDB_API_KEY"
+}

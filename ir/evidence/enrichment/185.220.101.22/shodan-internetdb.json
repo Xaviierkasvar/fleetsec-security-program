@@ -1,0 +1,27 @@
+{
+  "source": "shodan-internetdb",
+  "ip": "185.220.101.22",
+  "url": "https://internetdb.shodan.io/185.220.101.22",
+  "queried_at": "2026-12-27T23:25:03+00:00",
+  "status": "ok",
+  "data": {
+    "cpes": [
+      "cpe:/a:f5:nginx"
+    ],
+    "hostnames": [
+      "berlin01.tor-exit.artikel10.org"
+    ],
+    "ip": "185.220.101.22",
+    "ports": [
+      80,
+      443,
+      9001,
+      9002
+    ],
+    "tags": [
+      "tor",
+      "self-signed"
+    ],
+    "vulns": []
+  }
+}

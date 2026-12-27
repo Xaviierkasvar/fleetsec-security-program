@@ -1,0 +1,8 @@
+{
+  "source": "shodan",
+  "ip": "185.220.101.22",
+  "url": "https://api.shodan.io/shodan/host/185.220.101.22",
+  "queried_at": "2026-12-27T23:25:03+00:00",
+  "status": "pendiente de clave",
+  "requires": "SHODAN_API_KEY"
+}

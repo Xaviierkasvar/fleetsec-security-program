@@ -1,0 +1,11 @@
+{
+  "source": "tor-exit-list",
+  "ip": "185.220.101.22",
+  "url": "https://check.torproject.org/torbulkexitlist",
+  "queried_at": "2026-12-27T23:25:03+00:00",
+  "status": "ok",
+  "data": {
+    "listed": true,
+    "list_size": 1343
+  }
+}
