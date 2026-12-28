@@ -26,6 +26,8 @@ plan() {
     acciones: ([.resource_changes[].change.actions[]] | group_by(.) | map({(.[0]): length}) | add),
     por_tipo: ([.resource_changes[].type] | group_by(.) | map({(.[0]): length}) | add)
   }' >"$out/plan-resumen.json"
+  # El diseño completo no puede perder recursos por un interruptor. Si cambia, se actualiza aquí.
+  jq -e '.recursos == 457' "$out/plan-resumen.json" >/dev/null
 }
 scan() {
   local rc=0
