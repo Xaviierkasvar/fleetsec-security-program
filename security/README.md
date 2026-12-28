@@ -44,7 +44,7 @@ Un PR por gate con un fallo deliberado, todos cerrados sin fusionar. En los siet
 | `dast` | [19](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/19), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52235806119) | `GET /documents` sin validar el nombre | Path Traversal, alerta High |
 | `secrets` | [20](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/20), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52236502628) | Clave de firma JWT en el código | `fleetsec-jwt-signing-key`, regla propia |
 
-En los PR 14 y 19 también fallaron las pruebas de la aplicación, y ZAP detectó la inyección SQL del 14. El hook local rechazó el commit del 20; se omitió solo en ese commit para probar el gate de GitHub. El camino de los MEDIUM se comprobó en `main`: abrió el Issue [13](https://github.com/Xaviierkasvar/fleetsec-security-program/issues/13), un falso positivo de Semgrep sobre un mensaje de registro que no contiene el token.
+En los PR 14 y 19 también fallaron las pruebas de la aplicación, ZAP detectó la inyección SQL del 14 e `image` bloqueó el Django del 15. El registro del 17 no nombra las reglas de Checkov, porque es anterior a la corrección de `iac.sh`: están en su artefacto `iac`, que GitHub conserva 30 días. El hook local rechazó el commit del 20; se omitió solo en ese commit para probar el gate de GitHub. El camino de los MEDIUM se comprobó en `main`: abrió el Issue [13](https://github.com/Xaviierkasvar/fleetsec-security-program/issues/13), un falso positivo de Semgrep sobre un mensaje de registro que no contenía el token. Se corrigió cambiando el mensaje.
 
 Break-glass no tiene prueba de extremo a extremo: necesita dos personas distintas.
 
@@ -125,6 +125,8 @@ Se completó el 2026-12-28. Para repetirla en otro repositorio, en este orden:
 6. Los PR abiertos desde antes necesitan un commit nuevo para recibir los dos resultados.
 
 Para ver las reglas vigentes: `gh api repos/Xaviierkasvar/fleetsec-security-program/rules/branches/main`.
+
+El ruleset también exige resolver los hilos de revisión y retira las aprobaciones cuando llega un commit nuevo. **Límite:** no exige que la rama esté al día con `main`, así que un PR puede fusionarse con un resultado obtenido con los gates anteriores. La ejecución posterior en `main` lo detecta, pero ya después de fusionar.
 
 **Efecto de CODEOWNERS en los PR.** Los abre `Xaviierkasvar`, que no puede aprobar los suyos. `fcasti10` también es dueño y tiene permiso de escritura, así que su aprobación basta y `main` no queda bloqueada. Si perdiera ese permiso o saliera de CODEOWNERS, ningún PR de `Xaviierkasvar` podría fusionarse. Ambas cuentas son de la misma persona: el paso 5 evita cambios sin aprobar, pero no aporta una revisión independiente.
 
