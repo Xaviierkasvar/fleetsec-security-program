@@ -112,6 +112,7 @@ Como el gate de un PR es el de `main`, algunos cambios van en dos PR:
 - **Quitar o renombrar un job:** primero se retira de `JOBS` en `gates/fleetsec_gates/final.py`; después, del workflow.
 - **Añadir un job:** primero el workflow, después `JOBS`.
 - **Cambiar un umbral o una regla:** se aplica a partir del PR siguiente.
+- **Actualizar `uv` o PostgreSQL:** en todos los archivos a la vez, y con `uv`, también su suma SHA-256. Una prueba falla si las versiones difieren, así que un PR de Dependabot que cambie solo uno termina en rojo.
 
 ## Activación
 
