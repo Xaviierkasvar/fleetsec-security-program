@@ -1,0 +1,7 @@
+# Todos los usuarios deben tener permiso de escritura; GitHub ignora a los demás.
+# CODEOWNERS exige la aprobación de uno cualquiera. Las dos personas del break-glass las
+# cuenta .github/workflows/break-glass.yml, según security/break-glass/personas.yaml.
+* @Xaviierkasvar @fcasti10
+/.github/ @Xaviierkasvar @fcasti10
+/security/ @Xaviierkasvar @fcasti10
+/security/break-glass/requests/ @Xaviierkasvar @fcasti10
