@@ -2,7 +2,7 @@
 
 `.github/workflows/security.yml` se ejecuta en cada PR, en cada push a `main` y a diario. Un único job, `security-gate`, resume el resultado: falla si cualquier otro falla, se cancela o se omite sin un motivo previsto.
 
-> **Todavía no bloquea la fusión.** El ruleset de `main` exige una aprobación, pero no `security-gate` ni la revisión de CODEOWNERS. Hasta completar la [activación](#activación), un resultado en rojo solo informa.
+> **Bloquea la fusión.** Desde el 2026-12-28, el ruleset de `main` exige `security-gate` y `break-glass/aprobaciones` en verde, una aprobación y la revisión de CODEOWNERS. Nadie puede omitirlo: la lista de excepciones está vacía. Quien administra el repositorio sí puede [cambiar el ruleset](#activación).
 
 ```
 changes ─┬─ sast-lab, sca, tests, detection, iac ───────────────┐
@@ -103,7 +103,7 @@ ZAP escanea la misma imagen que analiza `image`, levantada con Compose en el run
 - `dast` toma de `main` también Compose y las contraseñas de prueba: del PR solo ejecuta la imagen, en su contenedor. Una variable, un servicio o un cambio de `app/db-init` se fusionan antes que el código que los necesita.
 - Las cachés quedan fuera del repositorio. Se rechaza todo archivo en `.main` o `reports/`, con los que un PR podría aportar una base de vulnerabilidades falsa u ocultar código.
 - **Límites de Gitleaks:** no revisa mensajes de commit, archivos en UTF-16, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Tampoco reconoce una clave JWT sin comillas y de baja entropía.
-- **Límite:** el archivo del workflow sí es el del PR, así que un cambio en `.github/` puede saltarse los gates. También salen del PR los scripts y la política de Checkov de `infra/`. Lo cubrirá la revisión de CODEOWNERS cuando se active, y solo será independiente si la hace otra persona.
+- **Límite:** el archivo del workflow sí es el del PR, así que un cambio en `.github/` puede saltarse los gates. También salen del PR los scripts y la política de Checkov de `infra/`. Lo cubre la revisión obligatoria de CODEOWNERS, que solo es independiente si la hace otra persona.
 
 ### Cambiar el pipeline
 
@@ -115,7 +115,7 @@ Como el gate de un PR es el de `main`, algunos cambios van en dos PR:
 
 ## Activación
 
-Pasos posteriores a la fusión del pipeline, en este orden:
+Se completó el 2026-12-28. Para repetirla en otro repositorio, en este orden:
 
 1. Fusionar `app/`, `lab/` e `infra/` antes o a la vez que el pipeline: sus gates los necesitan.
 2. Comprobar que la ejecución en `main` termina con `security-gate` en verde.
@@ -123,6 +123,8 @@ Pasos posteriores a la fusión del pipeline, en este orden:
 4. En el ruleset de `main`, hacer obligatorios ambos, con GitHub Actions como origen.
 5. Activar la revisión obligatoria de CODEOWNERS.
 6. Los PR abiertos desde antes necesitan un commit nuevo para recibir los dos resultados.
+
+Para ver las reglas vigentes: `gh api repos/Xaviierkasvar/fleetsec-security-program/rules/branches/main`.
 
 **Efecto de CODEOWNERS en los PR.** Los abre `Xaviierkasvar`, que no puede aprobar los suyos. `fcasti10` también es dueño y tiene permiso de escritura, así que su aprobación basta y `main` no queda bloqueada. Si perdiera ese permiso o saliera de CODEOWNERS, ningún PR de `Xaviierkasvar` podría fusionarse. Ambas cuentas son de la misma persona: el paso 5 evita cambios sin aprobar, pero no aporta una revisión independiente.
 

@@ -40,7 +40,6 @@ El resultado es un estado de commit y no un check de job, porque cada evaluació
 
 ## Límites
 
-- **Los checks aún no son obligatorios.** Hasta completar la [activación](../README.md#activación), un PR puede fusionarse sin `security-gate` ni `break-glass/aprobaciones`.
 - `personas.yaml` es una declaración: el sistema no puede detectar que dos cuentas son de la misma persona si nadie lo registra.
-- Quien tenga permiso de escritura puede publicar un estado con ese nombre desde otro workflow. No le daría una exención, por la doble verificación, pero sí ocultaría el aviso. Lo mitigará exigir la revisión de CODEOWNERS en `.github/`, que aún no está activa.
-- GitHub puede retrasar las tareas programadas, así que el bloqueo por caducidad del punto anterior no es instantáneo.
+- Quien tenga permiso de escritura puede publicar un estado con ese nombre desde otro workflow. No le daría una exención, por la doble verificación, pero sí ocultaría el aviso. Lo mitiga la revisión obligatoria de CODEOWNERS en `.github/`, que hoy hace la misma persona con otra cuenta.
+- GitHub puede retrasar las tareas programadas, así que el bloqueo por caducidad no es instantáneo.
