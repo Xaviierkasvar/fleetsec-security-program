@@ -1,0 +1,37 @@
+Costo de envs/aws-demo en us-east-2, USD, sin impuestos ni créditos
+Fuente: lista pública de precios de AWS. Publicación más reciente usada: 2026-12-24T22:12:32Z
+
+Cargo por hora                             Cant.     USD/h   USD/día
+Endpoints de interfaz, por zona                5    0.0500      1.20
+Fargate, tareas de la API                      2    0.0494      1.18
+RDS db.t4g.micro Multi-AZ                      1    0.0320      0.77
+ElastiCache cache.t4g.micro, nodos             2    0.0256      0.61
+ALB                                            1    0.0225      0.54
+IPv4 públicas del ALB, una por zona            2    0.0100      0.24
+KMS, claves propias                            7    0.0096      0.23
+WAF, reglas y grupos                           6    0.0082      0.20
+ALB, 1 LCU supuesta                            1    0.0080      0.19
+CloudWatch, métricas de los filtros           17    0.0070      0.17
+WAF, web ACL                                   1    0.0068      0.16
+RDS almacenamiento gp3 Multi-AZ, GB           20    0.0063      0.15
+Container Insights, métricas supuestas        50    0.0048      0.12
+CloudWatch, alarmas                           17    0.0023      0.06
+Secrets Manager, secretos                      3    0.0016      0.04
+Total                                               0.2442      5.86
+
+Uso supuesto por sesión                    Cant.       USD
+AWS Config, cambios registrados              618    1.8540
+AWS Config, evaluaciones                    1200    1.2000
+CloudWatch Logs, GB ingeridos                  1    0.5000
+S3, escrituras                             20000    0.1000
+KMS, peticiones                            20000    0.0600
+Endpoints, GB procesados                       2    0.0200
+WAF, peticiones                            10000    0.0060
+Total por sesión                                    3.7400
+
+Sesión de prueba, 4 h: 4.72 USD
+Sesión de grabación, 4 h: 4.72 USD
+Total de las dos sesiones: 9.43 USD
+Tres mayores por hora: Endpoints 0.0500 (20%), Fargate 0.0494 (20%), ALB 0.0405 (17%)
+
+No incluye transferencia de salida a Internet ni almacenamiento residual de S3, ECR y copias de RDS.

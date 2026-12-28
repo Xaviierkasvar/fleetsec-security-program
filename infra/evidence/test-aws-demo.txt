@@ -1,0 +1,16 @@
+$ terraform -chdir=infra/envs/aws-demo test -no-color
+tests/perfil.tftest.hcl... in progress
+  run "rechaza_internet"... pass
+  run "rechaza_internet_partido_en_dos"... pass
+  run "rechaza_ipv6_sin_limite"... pass
+  run "rechaza_lista_vacia"... pass
+  run "rechaza_api_sin_imagen"... pass
+  run "conserva_90_dias_por_defecto"... pass
+  run "excepcion_solo_en_entorno_desechable"... pass
+  run "un_solo_proxy"... pass
+  run "alb_directo"... pass
+tests/perfil.tftest.hcl... tearing down
+tests/perfil.tftest.hcl... pass
+
+Success! 9 passed, 0 failed.
+[código de salida: 0]

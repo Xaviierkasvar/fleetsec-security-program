@@ -1,0 +1,17 @@
+OK    la API está estable en ECS
+OK    GET /health responde 200 por HTTPS
+OK    registro de un conductor: 201
+OK    login real: 200
+OK    GET /me con el token: 200
+OK    GET /admin/users sin token: 401
+OK    GET /admin/users como conductor: 403
+OK    ese 403 lo emite la aplicación (JSON con detail)
+OK    inyección SQL en /drivers/search: 403
+OK    ese 403 no llega a la aplicación
+OK    el registro del WAF atribuye el bloqueo a AWSManagedRulesSQLiRuleSet
+OK    un Host ajeno recibe el 403 por defecto del ALB
+OK    RDS cifrado y sin acceso público
+OK    RDS Multi-AZ
+OK    Valkey Multi-AZ, con TLS y cifrado
+OK    CloudTrail está registrando
+Fallos: 0

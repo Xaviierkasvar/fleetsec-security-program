@@ -1,0 +1,41 @@
+$ infra/scripts/test-aws-demo.sh
+OK    el plan pasa la guarda (206 recursos)
+OK    la clave del certificado no está en el plan
+OK    guarda: región ajena
+OK    guarda: GuardDuty
+OK    guarda: SG con CIDR
+OK    guarda: prefix list abierto
+OK    guarda: RDS protegido
+OK    guarda: Object Lock largo
+OK    guarda: WAF con cabecera
+OK    guarda: data source
+OK    guarda: otro proveedor
+OK    guarda: sin etiquetas
+OK    sin perfil no llama a AWS
+OK    claves en el entorno: se niega
+OK    otra cuenta: se niega
+OK    otra región: se niega
+OK    grabador de Config previo: se niega
+OK    up sin plan: se niega
+OK    plan muestra la etapa y la huella
+OK    up con otra huella: se niega
+OK    up sin escribir el entorno: se niega
+OK    up aplica el plan revisado
+OK    se aplicó el plan guardado
+OK    un plan no sirve dos veces
+OK    migrate antes de la imagen: se niega
+OK    push-image registra el digest
+OK    migrator fallido no habilita la API
+OK    la API sigue sin habilitar
+OK    migrate habilita la API
+OK    la etapa siguiente es servicio
+OK    archivos locales solo para el usuario
+OK    verify pasa con login, 403 y WAF
+OK    verify falla si el WAF no bloquea
+OK    evidencia redactada
+OK    down sin escribir el entorno: se niega
+OK    down detecta un RDS que sigue vivo
+OK    down no da por limpio un servicio sin comprobar
+OK    down avisa del bucket retenido
+OK    down del día siguiente termina limpio
+[código de salida: 0]

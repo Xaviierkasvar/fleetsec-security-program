@@ -1,8 +1,8 @@
 {
   "version": "3.4.18",
-  "aprobados": 393,
+  "aprobados": 420,
   "fallidos": 0,
-  "omitidos": 85,
+  "omitidos": 100,
   "politica_propia_ejecutada": 12,
   "omisiones": [
     {
@@ -91,6 +91,11 @@
       "motivo": "access-logs solo admite SSE-S3 por limitación del servicio. Los demás usan CMK y lo comprueba terraform test"
     },
     {
+      "check_id": "CKV_AWS_150",
+      "recurso": "module.security_baseline.module.edge.aws_lb.this",
+      "motivo": "Entorno desechable. down debe poder borrar el ALB"
+    },
+    {
       "check_id": "CKV_AWS_18",
       "recurso": "module.security_baseline.module.storage.aws_s3_bucket.this",
       "motivo": "access-logs no puede registrarse a sí mismo. Los demás lo tienen y lo comprueba terraform test"
@@ -116,6 +121,11 @@
       "motivo": "SNS por cada archivo entregado genera ruido. Las alertas salen de los metric filters"
     },
     {
+      "check_id": "CKV_AWS_293",
+      "recurso": "module.security_baseline.module.database.aws_db_instance.this",
+      "motivo": "Entorno desechable. down debe poder borrar RDS"
+    },
+    {
       "check_id": "CKV_AWS_305",
       "recurso": "module.security_baseline.module.edge.aws_cloudfront_distribution.this",
       "motivo": "Es una API, no hay objeto raíz"
@@ -139,6 +149,11 @@
       "check_id": "CKV_AWS_378",
       "recurso": "module.security_baseline.module.edge.aws_lb_target_group.app",
       "motivo": "TLS termina en el ALB. El tramo interno solo lo alcanza el SG del ALB"
+    },
+    {
+      "check_id": "CKV_AWS_67",
+      "recurso": "module.security_baseline.module.logging.aws_cloudtrail.this",
+      "motivo": "El plan gratuito de AWS no admite funciones multirregión"
     },
     {
       "check_id": "CKV_AWS_86",

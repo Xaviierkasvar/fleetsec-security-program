@@ -1,5 +1,5 @@
 terraform scan results:
 
-Passed checks: 393, Failed checks: 0, Skipped checks: 85
+Passed checks: 420, Failed checks: 0, Skipped checks: 100
 
 

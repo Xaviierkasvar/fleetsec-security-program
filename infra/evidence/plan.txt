@@ -1,5 +1,5 @@
-module.security_baseline.module.cache.ephemeral.random_password.token: Opening...
 module.security_baseline.module.compute.ephemeral.random_password.jwt: Opening...
+module.security_baseline.module.cache.ephemeral.random_password.token: Opening...
 module.security_baseline.module.cache.ephemeral.random_password.token: Opening complete after 0s
 module.security_baseline.module.compute.ephemeral.random_password.jwt: Opening complete after 0s
 module.security_baseline.module.compute.ephemeral.random_password.jwt: Closing...
@@ -1492,7 +1492,7 @@ Terraform will perform the following actions:
         }
     }
 
-  # module.security_baseline.module.config.aws_iam_service_linked_role.config will be created
+  # module.security_baseline.module.config.aws_iam_service_linked_role.config[0] will be created
   + resource "aws_iam_service_linked_role" "config" {
       + arn              = (known after apply)
       + aws_service_name = "config.amazonaws.com"
@@ -4655,7 +4655,7 @@ Terraform will perform the following actions:
       + additional_configuration (known after apply)
     }
 
-  # module.security_baseline.module.detection.aws_guardduty_threatintelset.incident will be created
+  # module.security_baseline.module.detection.aws_guardduty_threatintelset.incident[0] will be created
   + resource "aws_guardduty_threatintelset" "incident" {
       + activate            = true
       + arn                 = (known after apply)
@@ -4673,7 +4673,7 @@ Terraform will perform the following actions:
       + threat_intel_set_id = (known after apply)
     }
 
-  # module.security_baseline.module.detection.aws_iam_role.forward will be created
+  # module.security_baseline.module.detection.aws_iam_role.forward[0] will be created
   + resource "aws_iam_role" "forward" {
       + arn                   = (known after apply)
       + assume_role_policy    = jsonencode(
@@ -4713,7 +4713,7 @@ Terraform will perform the following actions:
       + inline_policy (known after apply)
     }
 
-  # module.security_baseline.module.detection.aws_iam_role_policy.forward will be created
+  # module.security_baseline.module.detection.aws_iam_role_policy.forward[0] will be created
   + resource "aws_iam_role_policy" "forward" {
       + id          = (known after apply)
       + name        = "put-events-main-bus"
@@ -4733,7 +4733,7 @@ Terraform will perform the following actions:
       + role        = (known after apply)
     }
 
-  # module.security_baseline.module.detection.aws_s3_object.threat_intel will be created
+  # module.security_baseline.module.detection.aws_s3_object.threat_intel[0] will be created
   + resource "aws_s3_object" "threat_intel" {
       + acl                                   = (known after apply)
       + arn                                   = (known after apply)
@@ -4768,7 +4768,7 @@ Terraform will perform the following actions:
       + version_id                            = (known after apply)
     }
 
-  # module.security_baseline.module.detection.aws_securityhub_account.this will be created
+  # module.security_baseline.module.detection.aws_securityhub_account.this[0] will be created
   + resource "aws_securityhub_account" "this" {
       + arn                       = (known after apply)
       + auto_enable_controls      = true
@@ -4794,7 +4794,7 @@ Terraform will perform the following actions:
       + standards_arn = "arn:aws:securityhub:us-east-1::standards/aws-foundational-security-best-practices/v/1.0.0"
     }
 
-  # module.security_baseline.module.edge.aws_cloudfront_distribution.this will be created
+  # module.security_baseline.module.edge.aws_cloudfront_distribution.this[0] will be created
   + resource "aws_cloudfront_distribution" "this" {
       + aliases                         = [
           + "api.fleetsec.example",
@@ -4875,7 +4875,7 @@ Terraform will perform the following actions:
         }
     }
 
-  # module.security_baseline.module.edge.aws_cloudwatch_log_delivery.cloudfront will be created
+  # module.security_baseline.module.edge.aws_cloudwatch_log_delivery.cloudfront[0] will be created
   + resource "aws_cloudwatch_log_delivery" "cloudfront" {
       + arn                       = (known after apply)
       + delivery_destination_arn  = (known after apply)
@@ -4904,7 +4904,7 @@ Terraform will perform the following actions:
         }
     }
 
-  # module.security_baseline.module.edge.aws_cloudwatch_log_delivery_destination.cloudfront will be created
+  # module.security_baseline.module.edge.aws_cloudwatch_log_delivery_destination.cloudfront[0] will be created
   + resource "aws_cloudwatch_log_delivery_destination" "cloudfront" {
       + arn                       = (known after apply)
       + delivery_destination_type = (known after apply)
@@ -4922,7 +4922,7 @@ Terraform will perform the following actions:
         }
     }
 
-  # module.security_baseline.module.edge.aws_cloudwatch_log_delivery_source.cloudfront will be created
+  # module.security_baseline.module.edge.aws_cloudwatch_log_delivery_source.cloudfront[0] will be created
   + resource "aws_cloudwatch_log_delivery_source" "cloudfront" {
       + arn          = (known after apply)
       + log_type     = "ACCESS_LOGS"
@@ -4937,7 +4937,7 @@ Terraform will perform the following actions:
         }
     }
 
-  # module.security_baseline.module.edge.aws_cloudwatch_log_group.cloudfront will be created
+  # module.security_baseline.module.edge.aws_cloudwatch_log_group.cloudfront[0] will be created
   + resource "aws_cloudwatch_log_group" "cloudfront" {
       + arn                         = (known after apply)
       + deletion_protection_enabled = (known after apply)
@@ -5052,7 +5052,7 @@ Terraform will perform the following actions:
       + mutual_authentication (known after apply)
     }
 
-  # module.security_baseline.module.edge.aws_lb_listener_rule.from_cloudfront will be created
+  # module.security_baseline.module.edge.aws_lb_listener_rule.from_cloudfront[0] will be created
   + resource "aws_lb_listener_rule" "from_cloudfront" {
       + arn          = (known after apply)
       + id           = (known after apply)
@@ -5136,7 +5136,7 @@ Terraform will perform the following actions:
       + web_acl_arn  = (known after apply)
     }
 
-  # module.security_baseline.module.edge.random_password.origin_verify will be created
+  # module.security_baseline.module.edge.random_password.origin_verify[0] will be created
   + resource "random_password" "origin_verify" {
       + bcrypt_hash = (sensitive value)
       + id          = (known after apply)
