@@ -103,11 +103,13 @@ cmd_cost() (
 cmd_plan() {
   exigir_cuenta; iniciar; revisar_cuenta; certificado; variables
   rm -f "$PLAN" "$PLAN".*
-  tf plan -no-color "${VARS[@]}" -out="$PLAN" >"$PLAN.txt" || fin "el plan falló"
-  tf show -json "$PLAN" >"$PLAN.json"
-  local motivos
+  # Solo recibe el nombre que aplica up tras pasar la guarda, también si esta falla.
+  local motivos nuevo=$PLAN.pendiente
+  tf plan -no-color "${VARS[@]}" -out="$nuevo" >"$PLAN.txt" || fin "el plan falló"
+  tf show -json "$nuevo" >"$PLAN.json"
   motivos=$(jq -r -f "$SCRIPTS/aws-demo-guard.jq" "$PLAN.json" | jq -r '.[]')
-  if [[ -n $motivos ]]; then rm -f "$PLAN"; echo "$motivos" >&2; fin "plan rechazado por la guarda"; fi
+  if [[ -n $motivos ]]; then rm -f "$nuevo"; echo "$motivos" >&2; fin "plan rechazado por la guarda"; fi
+  mv "$nuevo" "$PLAN"
 
   echo "Etapa: $(etapa)"
   jq -r '[.resource_changes[] | select(.mode == "managed") | .change.actions | join("+")] | group_by(.) | map("  \(.[0]): \(length)") | .[]' "$PLAN.json"
