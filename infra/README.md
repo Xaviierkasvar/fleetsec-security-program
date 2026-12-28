@@ -1,6 +1,6 @@
 # Hardening de AWS con Terraform
 
-Módulo `modules/security-baseline` y un entorno de demostración, `envs/demo`, que se planifica **sin cuenta AWS**.
+Módulo `modules/security-baseline` y dos entornos: `envs/demo`, completo, que se planifica **sin cuenta AWS**, y `envs/aws-demo`, reducido, que se despliega en una cuenta real y se destruye. Las cifras de esta tabla son de `envs/demo` salvo que se indique.
 
 | Comprobación | Resultado | Evidencia |
 |---|---|---|
@@ -10,6 +10,8 @@ Módulo `modules/security-baseline` y un entorno de demostración, `envs/demo`, 
 | Pruebas de mutación | 8 violaciones introducidas, 8 detectadas | [test-mutations.txt](evidence/test-mutations.txt) |
 | Checkov 3.4.18 | 0 fallos. Las omisiones llevan motivo en línea | [checkov.txt](evidence/checkov.txt) · [omisiones](evidence/checkov-resumen.json) |
 | Política propia (22/3389) | 4 variantes inseguras bloqueadas | [test-policy.txt](evidence/test-policy.txt) |
+| Perfil `aws-demo`, `terraform test` | 9 pruebas aprobadas | [test-aws-demo.txt](evidence/test-aws-demo.txt) |
+| Perfil `aws-demo`, plan, guarda y script | Sin fallos, con AWS simulado | [test-aws-demo-script.txt](evidence/test-aws-demo-script.txt) |
 
 Mapeo a CIS, ISO 27001 y Ley 1581: [compliance.md](compliance.md).
 
@@ -194,6 +196,105 @@ Los registros del WAF omiten `Authorization`, `Cookie`, la cabecera secreta y la
 
 Para personal que viaja, la vía es la VPN corporativa con salida en un país permitido. `AnonymousIpList` en COUNT mide cuánto tráfico llega por Tor o VPN antes de decidir si se bloquea.
 
+## Despliegue de demostración
+
+`envs/aws-demo` despliega el mismo módulo en una cuenta de plan gratuito, en `us-east-2`, para probarlo y destruirlo. Los interruptores del módulo conservan por defecto el comportamiento de `envs/demo`.
+
+### Qué cambia respecto a `envs/demo`
+
+| Control | En `aws-demo` | Motivo |
+|---|---|---|
+| CloudFront y su WAF | No. El ALB atiende solo a `allowed_client_cidrs` | La cuenta no admite WAF con CloudFront |
+| GuardDuty, Security Hub, Access Analyzer, SCP | No | Bloqueados por las SCP que AWS aplica a la cuenta |
+| CloudTrail | Solo `us-east-2` | El plan no admite funciones multirregión |
+| IP del cliente | La de la conexión, en el WAF. `TRUSTED_PROXY_HOPS=1` en la API | Solo hay un proxy, el ALB |
+| Certificado | Autofirmado e importado en ACM | No hay dominio propio |
+| Object Lock COMPLIANCE | 1 día | Poder destruirlo. El módulo exige 90 salvo `allow_short_object_lock`, que solo admite un entorno desechable |
+| Protección de borrado, snapshot final, ventanas de secretos | Desactivados. CMK con 7 días, el mínimo de AWS | Poder destruirlo |
+| Copias de RDS | 1 día | Hay informes públicos, no documentación, de que el plan gratuito rechaza más. Se ajusta con `db_backup_retention_days` |
+| Endpoints de interfaz | En una zona | Se cobran por zona |
+
+RDS y Valkey siguen siendo Multi-AZ, con cifrado y TLS obligatorio.
+
+**Lo que esta demostración no prueba:** los servicios de la segunda fila. Además, IAM registra sus eventos en `us-east-1`, así que con el trail de una región las alarmas `iam-changes` y las de root en servicios globales no se disparan.
+
+### Preparación
+
+```bash
+mkdir -p -m 700 ~/.local/state/fleetsec/aws-demo
+cp infra/envs/aws-demo/config.example.json ~/.local/state/fleetsec/aws-demo/config.json
+# Editar: account_id, tu IP pública como /32 y, si se quiere, alert_emails
+export AWS_PROFILE=fleetsec
+```
+
+Requiere además AWS CLI v2, `openssl` y `curl`. El perfil debe tener `region = us-east-2`. En `config.json` cabe cualquier variable de `envs/aws-demo/variables.tf`, por ejemplo `"db_multi_az": false`.
+
+### Orden de despliegue
+
+ECS no puede arrancar sin imagen ni la API sin esquema: hay tres etapas, y `plan` deduce cuál toca.
+
+| Paso | Orden | Resultado |
+|---|---|---|
+| 1 | `infra/scripts/aws-demo.sh cost` | Costo previsto. No usa la cuenta |
+| 2 | `aws-demo.sh plan` y `aws-demo.sh up <huella>` | Infraestructura, con la API a cero tareas |
+| 3 | `aws-demo.sh push-image` | Imagen en ECR, fijada por digest, y su análisis |
+| 4 | `plan` y `up <huella>` | Tareas con la imagen real |
+| 5 | `aws-demo.sh migrate` | Esquema y rol de aplicación |
+| 6 | `plan` y `up <huella>` | API con dos tareas |
+| 7 | `aws-demo.sh verify` | Login real, 403 de la API, ataque bloqueado por el WAF y estado de RDS, Valkey y CloudTrail |
+| 8 | `aws-demo.sh down` | Destrucción y comprobación |
+
+`aws-demo.sh status` muestra en cualquier momento la etapa y los recursos con costo.
+
+Protecciones del script:
+
+- Exige el perfil `fleetsec`, la cuenta de `config.json` y la región. Rechaza claves AWS sueltas en el entorno.
+- `up` solo aplica el plan guardado cuya huella mostró `plan`, una vez, y pide escribir `aws-demo`. `down` también lo pide.
+- [aws-demo-guard.jq](scripts/aws-demo-guard.jq) rechaza el plan si incluye un servicio bloqueado, un data source, otra región, una entrada abierta o algo que no se pueda destruir.
+
+### Destrucción
+
+`down` destruye, borra los grupos de registro que crean RDS y ECS por su cuenta y comprueba servicio por servicio y por etiquetas. Si una consulta falla, no da el resultado por limpio.
+
+La primera vez termina con código 3: queda el bucket de evidencias, porque COMPLIANCE impide borrar cada objeto hasta un día después de escribirlo, también a root. El script indica desde cuándo **repetir `down`**, que lo elimina. Mientras tanto solo se paga el almacenamiento S3 de esos registros, a 0,023 USD por GB y mes.
+
+Tras el segundo `down` quedan, sin costo:
+
+- Las 7 CMK en espera de borrado durante 7 días. AWS [no las cobra](https://aws.amazon.com/kms/pricing/) en ese estado.
+- Los roles vinculados que AWS crea para RDS, ElastiCache, ECS y ELB, y las definiciones de tarea inactivas.
+
+Se puede volver a desplegar sin esperar: el estado conserva el bucket y los alias de KMS quedan libres.
+
+Destruir también revierte tres ajustes de cuenta: política de contraseñas, bloqueo de acceso público de S3 y cifrado EBS por defecto.
+
+### Costo
+
+[costo.txt](evidence/aws-demo/costo.txt) se calcula con el plan y la [lista pública de precios](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json) de `us-east-2`: **0,24 USD por hora, 5,86 por día** y unos **9,43 USD por una prueba de 4 h y una grabación de 4 h**, cada una con su despliegue.
+
+| Mayor cargo por hora | USD/h | Cómo reducirlo |
+|---|---|---|
+| Endpoints de interfaz | 0,050 | Ya están en una zona. En dos costarían el doble |
+| Fargate, 2 tareas | 0,049 | Una sola tarea lo reduce a la mitad, sin alta disponibilidad |
+| ALB, con sus 2 IPv4 y 1 LCU | 0,041 | Necesario: exige dos zonas |
+
+- Supuestos: cargos mensuales prorrateados por hora, sin nivel gratuito, impuestos ni créditos. La LCU, las métricas de Container Insights y todo el uso por sesión son estimaciones declaradas en `SUPUESTOS`, en [aws-demo-cost.py](scripts/aws-demo-cost.py).
+- El uso pesa casi tanto como las horas: AWS Config cobra por cada cambio y evaluación, así que **cada ciclo de creación y destrucción** suma unos 3 USD supuestos. Repetir despliegues cuesta más que alargar uno.
+- No se pueden prever: tráfico del WAF, volumen de registros, peticiones a KMS y transferencia de salida.
+
+### Resultado del despliegue del 2026-12-28
+
+AWS aceptó los 206 recursos sin errores. [verify.txt](evidence/aws-demo/verify.txt) recoge las 16 comprobaciones finales, todas correctas: registro y login reales, 401 y 403 de la API, una inyección SQL bloqueada por el WAF, y el estado de RDS, Valkey y CloudTrail.
+
+La primera ejecución dio cuatro fallos con una sola causa, corregida en la aplicación: la primera conexión con identidad IAM tardaba más que el plazo de 5 s. [ecr.md](evidence/aws-demo/ecr.md) muestra el análisis de la imagen antes y después de retirar Perl, donde ECR halló dos vulnerabilidades CRITICAL que Trivy clasificaba como MEDIUM.
+
+### Estado y secretos
+
+El estado es local, en `~/.local/state/fleetsec/aws-demo`, con permisos 600. No contiene contraseñas: la clave JWT, el token de Valkey y la clave del certificado son argumentos write-only, y la credencial maestra la crea RDS. Sí contiene el ID de cuenta y la IP autorizada. La clave del certificado queda en esa carpeta hasta el `down` final.
+
+**Si se pierde ese archivo, `down` no puede destruir nada** y hay que borrar a mano lo que liste `status`.
+
+`verify` guarda su salida en `evidence/aws-demo/verify.txt` con cuenta, ARN, IP y nombre del ALB redactados.
+
 ## Límites
 
 Un plan sin cuenta demuestra que la configuración es coherente, no que AWS la acepte. Quedan por comprobar al aplicar:
@@ -203,7 +304,7 @@ Un plan sin cuenta demuestra que la configuración es coherente, no que AWS la a
 - La entrega de Flow Logs al bucket con retención por defecto: no encontré documentación que la confirme ni la niegue.
 - El puntaje de Security Hub. El objetivo de 80 % **no es verificable sin cuenta**.
 - La SCP, que solo se crea desde la cuenta de administración. En otra cuenta, usar `create_scp = false`.
-- `aws_iam_service_linked_role` de Config: si ya existe en la cuenta, hay que importarlo.
+- `aws_iam_service_linked_role` de Config: si ya existe en la cuenta, usar `create_config_service_linked_role = false`.
 - `cloudfront_prefix_list_id`, dominio, certificado y digest de imagen son valores de ejemplo.
 
 Fuera del módulo queda el proxy de salida para webhooks: por eso `WEBHOOK_ALLOWED_HOSTS` va vacío en ECS.
