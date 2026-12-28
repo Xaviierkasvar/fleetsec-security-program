@@ -67,6 +67,9 @@ espera "otra cuenta: se niega" 1 "cuenta distinta" "terraform" env FALSO_CUENTA=
 espera "otra región: se niega" 1 "se espera us-east-2" "terraform" env FALSO_REGION=us-east-1 "$demo" plan
 espera "grabador de Config previo: se niega" 1 "ya tiene un grabador" "terraform plan" env FALSO_GRABADOR=previo "$demo" plan
 espera "up sin plan: se niega" 1 "no hay plan" "terraform apply" "$demo" up abc
+echo '{' >"$tmp/roto.json"
+espera "guarda que falla: el plan no queda aplicable" 5 "" "terraform apply" env FALSO_PLAN="$tmp/roto.json" "$demo" plan
+[[ ! -f $FLEETSEC_STATE_DIR/plan.tfplan ]] && ok "sin plan guardado tras el fallo" || mal "quedó un plan sin validar"
 espera "plan muestra la etapa y la huella" 0 "Etapa: infraestructura" "terraform apply" "$demo" plan
 huella=$(sha256sum "$FLEETSEC_STATE_DIR/plan.tfplan" | cut -c1-12)
 espera "up con otra huella: se niega" 1 "huella" "terraform apply" "$demo" up 000000000000
@@ -100,6 +103,7 @@ evidencias='module.security_baseline.module.storage.aws_s3_bucket.this["evidence
 echo "$todo" >"$FALSO_ESTADO"
 espera "down sin escribir el entorno: se niega" 1 "cancelado" "terraform destroy" escribir "" "$demo" down
 espera "down detecta un RDS que sigue vivo" 1 "quedan recursos" "" escribir aws-demo env FALSO_RDS='["fleetsec-aws-demo-postgres"]' "$demo" down
+grep -q -- "state rm -backup=$FLEETSEC_STATE_DIR/" "$FALSO_REGISTRO" && ok "la copia del estado queda fuera del repositorio" || mal "state rm deja una copia del estado en el repositorio"
 espera "down no da por limpio un servicio sin comprobar" 1 "SIN COMPROBAR WAF" "" escribir aws-demo env FALSO_ERROR=list-web-acls "$demo" down
 espera "down avisa del bucket retenido" 3 "después de: 2026-01-02" "" escribir aws-demo env FALSO_QUEDA="$evidencias" FALSO_S3='["fleetsec-aws-demo-evidence-123456789012"]' "$demo" down
 espera "down del día siguiente termina limpio" 0 "no queda nada con costo" "" escribir aws-demo "$demo" down

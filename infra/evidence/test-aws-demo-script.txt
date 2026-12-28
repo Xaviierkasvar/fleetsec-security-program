@@ -17,6 +17,8 @@ OK    otra cuenta: se niega
 OK    otra región: se niega
 OK    grabador de Config previo: se niega
 OK    up sin plan: se niega
+OK    guarda que falla: el plan no queda aplicable
+OK    sin plan guardado tras el fallo
 OK    plan muestra la etapa y la huella
 OK    up con otra huella: se niega
 OK    up sin escribir el entorno: se niega
@@ -35,6 +37,7 @@ OK    verify falla si el WAF no bloquea
 OK    evidencia redactada
 OK    down sin escribir el entorno: se niega
 OK    down detecta un RDS que sigue vivo
+OK    la copia del estado queda fuera del repositorio
 OK    down no da por limpio un servicio sin comprobar
 OK    down avisa del bucket retenido
 OK    down del día siguiente termina limpio
