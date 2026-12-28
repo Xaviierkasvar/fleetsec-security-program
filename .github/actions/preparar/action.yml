@@ -1,10 +1,5 @@
 name: preparar
 description: Instala uv y elige de dónde salen los gates
-inputs:
-  cache:
-    description: Usar la caché de uv
-    default: "true"
-
 runs:
   using: composite
   steps:
@@ -32,5 +27,5 @@ runs:
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: "0.13.0"
-        enable-cache: ${{ inputs.cache }}
-        cache-dependency-glob: "**/uv.lock"
+        # Sin caché: la comparten todos los jobs, y algunos ejecutan código del PR.
+        enable-cache: false
