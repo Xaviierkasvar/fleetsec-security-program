@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from fleetsec.cache import build_redis
 from fleetsec.config import Settings, get_settings
-from fleetsec.db import build_engine, build_session_factory
+from fleetsec.db import build_engine, build_session_factory, warm_up
 from fleetsec.logging_config import configure_logging
 from fleetsec.middleware import SecurityMiddleware
 from fleetsec.ratelimit import LoginLimiter
@@ -43,6 +43,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Con IAM el rol no puede crear el esquema: lo hace fleetsec.migrate, sin datos semilla.
         if settings.db_auth == "password":
             init_db(engine, settings)
+        else:
+            warm_up(engine)
         logger.info("aplicacion iniciada")
         yield
         redis.close()

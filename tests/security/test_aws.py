@@ -7,7 +7,7 @@ import secrets
 import pytest
 from conftest import RAIZ
 from fastapi.testclient import TestClient
-from fleetsec import main, migrate
+from fleetsec import db, main, migrate
 from fleetsec.cache import build_redis
 from fleetsec.config import RDS_CA_BUNDLE, Settings
 from fleetsec.db import build_engine, tls_args
@@ -118,6 +118,43 @@ def test_api_con_iam_no_crea_esquema(entorno, monkeypatch):
     monkeypatch.setattr(main, "init_db", prohibido)
     with TestClient(main.create_app(_iam(entorno))) as http:
         assert http.get("/health").status_code == 200
+
+
+def test_api_con_iam_conecta_antes_de_aceptar_trafico(entorno, monkeypatch):
+    """En RDS real, el primer usuario tras un arranque esperaba la conexión y recibía un 500."""
+    abiertas = []
+    motor = build_engine(Settings(**entorno))
+    event.listen(motor, "connect", lambda *_: abiertas.append(1))
+    monkeypatch.setattr(main, "build_engine", lambda _: motor)
+    with TestClient(main.create_app(_iam(entorno))):
+        assert abiertas == [1]
+
+
+def test_api_con_iam_arranca_sin_base_de_datos(entorno, monkeypatch, credenciales_aws):
+    avisos = []
+    monkeypatch.setattr(db.logger, "warning", lambda mensaje, *_: avisos.append(mensaje))
+    with TestClient(main.create_app(_iam(entorno, db_port=1))) as http:
+        assert http.get("/health").status_code == 200
+    assert len(avisos) == 1
+
+
+def test_plazo_de_conexion_iam_cubre_el_arranque_en_frio(entorno, credenciales_aws):
+    plazos = []
+    motor = build_engine(_iam(entorno))
+
+    def capturar(dialect, registro, cargs, cparams):
+        plazos.append(cparams["connect_timeout"])
+        raise ConnectionError
+
+    event.listen(motor, "do_connect", capturar)
+    with pytest.raises(ConnectionError):
+        motor.connect()
+    assert plazos == [15]
+
+
+def test_la_imagen_no_incluye_perl_ni_utilidades_de_montaje():
+    dockerfile = (RAIZ / "app" / "Dockerfile").read_text()
+    assert "login mount util-linux bsdutils perl-base" in dockerfile
 
 
 def test_errores_de_base_de_datos_sin_parametros(entorno):
