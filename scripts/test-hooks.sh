@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 # Prueba que los hooks rechazan secretos y mensajes fuera de convención. Usa un repo temporal.
 set -euo pipefail
+for orden in gitleaks python3; do
+  command -v "$orden" >/dev/null || { echo "Falta $orden" >&2; exit 2; }
+done
 root=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 fail=0
 expect() { # expect <0|1> <descripción> <comando...>
   local want=$1 name=$2 got=0; shift 2
-  "$@" >/dev/null 2>&1 || got=1
+  "$@" >/dev/null 2>&1 || got=$?
   if [[ $got == "$want" ]]; then echo "OK    $name"; else echo "FALLO $name"; fail=1; fi
 }
-scan() { gitleaks dir --no-banner --config "$root/.gitleaks.toml" "$1"; }
+# 1 solo si detecta un secreto. Un fallo de Gitleaks devuelve 2 y no pasa por rechazo.
+scan() {
+  local codigo=0
+  gitleaks dir --no-banner --exit-code 7 --config "$root/.gitleaks.toml" "$1" || codigo=$?
+  case $codigo in 0) return 0 ;; 7) return 1 ;; *) return 2 ;; esac
+}
 mkdir "$tmp"/{aws,jwt,firma,tipo,defecto,campo,nombres,db,clean}
 rnd() { python3 -c "import secrets,sys;print(''.join(secrets.choice(sys.argv[1]) for _ in range(int(sys.argv[2]))))" "$1" "$2"; }
 b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
