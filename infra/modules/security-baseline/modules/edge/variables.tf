@@ -49,3 +49,15 @@ variable "log_retention_days" {
 variable "logs_kms_key_arn" {
   type = string
 }
+
+variable "enable_cloudfront" {
+  description = "Publica por CloudFront. Sin él, el ALB atiende directamente."
+  type        = bool
+  default     = true
+}
+
+variable "ephemeral" {
+  description = "Entorno desechable: permite destruirlo sin conservar nada."
+  type        = bool
+  default     = false
+}

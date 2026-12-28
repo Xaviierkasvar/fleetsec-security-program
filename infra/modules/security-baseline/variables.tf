@@ -25,8 +25,8 @@ variable "region" {
   default     = "us-east-1"
 
   validation {
-    condition     = var.region == "us-east-1"
-    error_message = "La región principal debe ser us-east-1."
+    condition     = var.region == "us-east-1" || !var.enable_cloudfront
+    error_message = "La región principal debe ser us-east-1 si se usa CloudFront."
   }
 }
 
@@ -58,8 +58,14 @@ variable "app_port" {
 }
 
 variable "cloudfront_prefix_list_id" {
-  description = "Prefix list com.amazonaws.global.cloudfront.origin-facing de la región."
+  description = "Prefix list com.amazonaws.global.cloudfront.origin-facing de la región. Obligatorio con CloudFront."
   type        = string
+  default     = null
+
+  validation {
+    condition     = var.cloudfront_prefix_list_id != null || !var.enable_cloudfront
+    error_message = "cloudfront_prefix_list_id es obligatorio con CloudFront."
+  }
 }
 
 variable "domain_name" {
@@ -68,12 +74,18 @@ variable "domain_name" {
 }
 
 variable "origin_domain_name" {
-  description = "Nombre DNS del ALB, cubierto por el certificado."
+  description = "Nombre DNS del ALB, cubierto por el certificado. Obligatorio con CloudFront."
   type        = string
+  default     = null
+
+  validation {
+    condition     = var.origin_domain_name != null || !var.enable_cloudfront
+    error_message = "origin_domain_name es obligatorio con CloudFront."
+  }
 }
 
 variable "certificate_arn" {
-  description = "Certificado ACM en us-east-1 para CloudFront y el ALB."
+  description = "Certificado ACM de la región principal, para el ALB y CloudFront."
   type        = string
 }
 
@@ -134,8 +146,22 @@ variable "object_lock_days" {
   default     = 365
 
   validation {
-    condition     = var.object_lock_days >= 90 && var.object_lock_days <= 3650
+    condition = (
+      var.object_lock_days <= 3650 &&
+      (var.object_lock_days >= 90 || (var.allow_short_object_lock && var.object_lock_days >= 1))
+    )
     error_message = "La retención debe estar entre 90 y 3650 días."
+  }
+}
+
+variable "allow_short_object_lock" {
+  description = "Admite object_lock_days menor de 90. Solo en entornos desechables."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.allow_short_object_lock || var.ephemeral_environment
+    error_message = "allow_short_object_lock exige ephemeral_environment."
   }
 }
 
@@ -161,18 +187,23 @@ variable "security_regions" {
   ]
 
   validation {
-    condition     = contains(var.security_regions, "us-east-1")
-    error_message = "Debe incluir la región principal us-east-1."
+    condition     = contains(var.security_regions, var.region)
+    error_message = "Debe incluir la región principal."
   }
 }
 
 variable "threat_intel_content" {
-  description = "Contenido del Threat Intel Set: una IP o CIDR por línea."
+  description = "Contenido del Threat Intel Set: una IP o CIDR por línea. Obligatorio con GuardDuty."
   type        = string
+  default     = null
 
   validation {
-    condition = alltrue([
-      for l in split("\n", trimspace(var.threat_intel_content)) :
+    condition     = var.threat_intel_content != null || !var.enable_guardduty
+    error_message = "threat_intel_content es obligatorio con GuardDuty."
+  }
+  validation {
+    condition = var.threat_intel_content == null || alltrue([
+      for l in split("\n", trimspace(coalesce(var.threat_intel_content, "192.0.2.1"))) :
       can(cidrhost(strcontains(l, "/") ? l : "${l}/32", 0))
     ])
     error_message = "Cada línea debe ser una IPv4 o un CIDR, sin comentarios."
@@ -206,4 +237,112 @@ variable "scp_target_ids" {
 variable "security_admin_role_arns" {
   description = "Roles exentos de la SCP. Deben exigir MFA y uso excepcional."
   type        = list(string)
+}
+
+# --- Interruptores ---
+# Los valores por defecto describen el entorno completo. Cada interruptor cubre
+# una restricción de la cuenta o un entorno desechable, y se declara en el entorno.
+
+variable "enable_cloudfront" {
+  description = "CloudFront con su WAF. Sin él, el ALB solo atiende a allowed_client_cidrs."
+  type        = bool
+  default     = true
+}
+
+variable "allowed_client_cidrs" {
+  description = "Clientes que llegan al ALB cuando no hay CloudFront. IPv4, /24 o más específico."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = var.enable_cloudfront || length(var.allowed_client_cidrs) > 0
+    error_message = "Sin CloudFront hay que declarar allowed_client_cidrs."
+  }
+
+  validation {
+    condition     = alltrue([for c in var.allowed_client_cidrs : can(cidrnetmask(c)) && try(tonumber(split("/", c)[1]) >= 24, false)])
+    error_message = "Cada CIDR debe ser IPv4 y /24 o más específico. No se admite 0.0.0.0/0."
+  }
+}
+
+variable "enable_guardduty" {
+  description = "GuardDuty en security_regions, con sus avisos."
+  type        = bool
+  default     = true
+}
+
+variable "enable_security_hub" {
+  description = "Security Hub con FSBP y CIS v1.4."
+  type        = bool
+  default     = true
+}
+
+variable "enable_access_analyzer" {
+  description = "Analizador de acceso externo en security_regions."
+  type        = bool
+  default     = true
+}
+
+variable "trail_multi_region" {
+  description = "CloudTrail en todas las regiones. Con false no llegan los eventos de IAM, que se registran en us-east-1."
+  type        = bool
+  default     = true
+}
+
+variable "create_config_service_linked_role" {
+  description = "Crea AWSServiceRoleForConfig. Desactivar si la cuenta ya lo tiene."
+  type        = bool
+  default     = true
+}
+
+variable "interface_endpoint_zones" {
+  description = "Zonas con endpoints de interfaz. Sin valor, todas. Se cobran por zona."
+  type        = list(string)
+  default     = null
+}
+
+variable "api_desired_count" {
+  description = "Tareas de la API. 0 hasta que existan la imagen y el esquema."
+  type        = number
+  default     = 2
+}
+
+variable "db_allocated_storage" {
+  description = "Almacenamiento inicial de RDS en GB."
+  type        = number
+  default     = 100
+}
+
+variable "db_max_allocated_storage" {
+  description = "Tope del autoescalado de RDS en GB. 0 lo desactiva."
+  type        = number
+  default     = 500
+}
+
+variable "db_multi_az" {
+  description = "Réplica síncrona de RDS en otra zona."
+  type        = bool
+  default     = true
+
+  validation {
+    condition     = var.db_multi_az || var.ephemeral_environment
+    error_message = "Solo un entorno desechable puede prescindir de Multi-AZ."
+  }
+}
+
+variable "db_backup_retention_days" {
+  description = "Días de copias automáticas de RDS."
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = var.db_backup_retention_days >= (var.ephemeral_environment ? 1 : 7) && var.db_backup_retention_days <= 35
+    error_message = "Las copias deben conservarse entre 7 y 35 días, o desde 1 en un entorno desechable."
+  }
+}
+
+variable "ephemeral_environment" {
+  description = "Entorno desechable: sin protección de borrado ni snapshot final, buckets y ECR vaciables, secretos sin ventana y CMK con 7 días."
+  type        = bool
+  default     = false
 }

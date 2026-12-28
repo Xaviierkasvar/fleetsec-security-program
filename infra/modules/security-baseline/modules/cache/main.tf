@@ -49,7 +49,7 @@ resource "aws_secretsmanager_secret" "url" {
   name                    = "${var.name_prefix}/redis-url"
   description             = "REDIS_URL de la API, con token y TLS"
   kms_key_id              = var.kms_key_arns.secrets
-  recovery_window_in_days = 30
+  recovery_window_in_days = var.ephemeral ? 0 : 30
 }
 
 resource "aws_secretsmanager_secret_version" "url" {

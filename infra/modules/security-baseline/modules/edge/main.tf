@@ -3,6 +3,8 @@
 # secreta distingue nuestra distribución de la de un tercero.
 
 resource "random_password" "origin_verify" {
+  count = var.enable_cloudfront ? 1 : 0
+
   length  = 48
   special = false
 }
@@ -15,7 +17,7 @@ resource "aws_lb" "this" {
   subnets                    = var.public_subnet_ids
   security_groups            = [var.alb_security_group_id]
   drop_invalid_header_fields = true
-  enable_deletion_protection = true
+  enable_deletion_protection = var.ephemeral ? false : true
   desync_mitigation_mode     = "strictest"
 
   access_logs {
@@ -57,6 +59,8 @@ resource "aws_lb_listener" "https" {
 }
 
 resource "aws_lb_listener_rule" "from_cloudfront" {
+  count = var.enable_cloudfront ? 1 : 0
+
   listener_arn = aws_lb_listener.https.arn
   priority     = 1
 
@@ -68,7 +72,27 @@ resource "aws_lb_listener_rule" "from_cloudfront" {
   condition {
     http_header {
       http_header_name = "X-Origin-Verify"
-      values           = [random_password.origin_verify.result]
+      values           = [random_password.origin_verify[0].result]
+    }
+  }
+}
+
+# Sin CloudFront, el filtro previo es la lista de clientes del SG. Se responde
+# solo a los nombres propios; el resto recibe el 403 por defecto.
+resource "aws_lb_listener_rule" "direct" {
+  count = var.enable_cloudfront ? 0 : 1
+
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 1
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app.arn
+  }
+
+  condition {
+    host_header {
+      values = [var.domain_name, aws_lb.this.dns_name]
     }
   }
 }
@@ -87,6 +111,8 @@ resource "aws_cloudfront_distribution" "this" {
   #checkov:skip=CKV_AWS_310:Un solo origen regional. La conmutación exige una segunda región, fuera del alcance
   #checkov:skip=CKV_AWS_305:Es una API, no hay objeto raíz
   #checkov:skip=CKV2_AWS_47:La web ACL incluye KnownBadInputs (Log4j) en BLOCK. Checkov no sigue la referencia entre módulos
+  count = var.enable_cloudfront ? 1 : 0
+
   enabled         = true
   is_ipv6_enabled = true
   comment         = var.name_prefix
@@ -106,7 +132,7 @@ resource "aws_cloudfront_distribution" "this" {
     }
     custom_header {
       name  = "X-Origin-Verify"
-      value = random_password.origin_verify.result
+      value = random_password.origin_verify[0].result
     }
   }
 
@@ -137,30 +163,38 @@ resource "aws_cloudfront_distribution" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "cloudfront" {
+  count = var.enable_cloudfront ? 1 : 0
+
   name              = "/${var.name_prefix}/cloudfront"
   retention_in_days = var.log_retention_days
   kms_key_id        = var.logs_kms_key_arn
 }
 
 resource "aws_cloudwatch_log_delivery_source" "cloudfront" {
+  count = var.enable_cloudfront ? 1 : 0
+
   name         = "${var.name_prefix}-cloudfront"
   log_type     = "ACCESS_LOGS"
-  resource_arn = aws_cloudfront_distribution.this.arn
+  resource_arn = aws_cloudfront_distribution.this[0].arn
 }
 
 resource "aws_cloudwatch_log_delivery_destination" "cloudfront" {
+  count = var.enable_cloudfront ? 1 : 0
+
   name          = "${var.name_prefix}-cloudfront"
   output_format = "json"
 
   delivery_destination_configuration {
-    destination_resource_arn = aws_cloudwatch_log_group.cloudfront.arn
+    destination_resource_arn = aws_cloudwatch_log_group.cloudfront[0].arn
   }
 }
 
 # Sin cs-uri-query ni cookies: pueden contener datos personales.
 resource "aws_cloudwatch_log_delivery" "cloudfront" {
-  delivery_source_name     = aws_cloudwatch_log_delivery_source.cloudfront.name
-  delivery_destination_arn = aws_cloudwatch_log_delivery_destination.cloudfront.arn
+  count = var.enable_cloudfront ? 1 : 0
+
+  delivery_source_name     = aws_cloudwatch_log_delivery_source.cloudfront[0].name
+  delivery_destination_arn = aws_cloudwatch_log_delivery_destination.cloudfront[0].arn
 
   record_fields = [
     "date", "time", "x-edge-location", "c-ip", "cs-method", "cs-uri-stem",

@@ -76,7 +76,7 @@ resource "aws_cloudtrail" "this" {
   name                          = var.trail_name
   s3_bucket_name                = var.evidence_bucket_id
   s3_key_prefix                 = "cloudtrail"
-  is_multi_region_trail         = true
+  is_multi_region_trail         = var.multi_region
   include_global_service_events = true
   enable_log_file_validation    = true
   enable_logging                = true

@@ -4,9 +4,12 @@
 # AWS WAF toma la PRIMERA dirección de la cabecera, que el cliente puede
 # falsificar. Por eso geo y rate limit deciden en CLOUDFRONT, donde la IP es la
 # de la conexión real.
+#
+# Sin CloudFront delante (behind_cloudfront = false), el ALB ve la IP real y la
+# cabecera se ignora.
 
 locals {
-  forwarded = var.scope == "REGIONAL"
+  forwarded = var.scope == "REGIONAL" && var.behind_cloudfront
 
   # Reglas del CommonRuleSet que solo cuentan. El motivo de cada una está en infra/README.md.
   common_count = toset([
@@ -224,7 +227,7 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   # Tor, VPN y proxies. Cuenta en lugar de bloquear: hay usuarios legítimos con VPN.
-  # Solo en CLOUDFRONT, porque el grupo evalúa la IP de conexión.
+  # Solo donde la IP de conexión es la del cliente, que es la que evalúa el grupo.
   dynamic "rule" {
     for_each = local.forwarded ? [] : [1]
     content {

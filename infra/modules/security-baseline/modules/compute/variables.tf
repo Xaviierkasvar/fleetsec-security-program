@@ -69,3 +69,21 @@ variable "jwt_audience" {
 variable "log_retention_days" {
   type = number
 }
+
+variable "desired_count" {
+  description = "Tareas de la API."
+  type        = number
+  default     = 2
+}
+
+variable "trusted_proxy_hops" {
+  description = "Proxies propios delante de la API."
+  type        = number
+  default     = 2
+}
+
+variable "ephemeral" {
+  description = "Entorno desechable: permite destruirlo sin conservar nada."
+  type        = bool
+  default     = false
+}

@@ -64,8 +64,8 @@ resource "aws_db_instance" "this" {
   instance_class = var.instance_class
   db_name        = "fleetsec"
 
-  allocated_storage     = 100
-  max_allocated_storage = 500
+  allocated_storage     = var.allocated_storage
+  max_allocated_storage = var.max_allocated_storage
   storage_type          = "gp3"
   storage_encrypted     = true
   kms_key_id            = var.kms_key_arns.rds
@@ -76,20 +76,20 @@ resource "aws_db_instance" "this" {
   master_user_secret_kms_key_id       = var.kms_key_arns.secrets
   iam_database_authentication_enabled = true
 
-  multi_az               = true
+  multi_az               = var.multi_az
   publicly_accessible    = false
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = var.security_group_ids
   parameter_group_name   = aws_db_parameter_group.this.name
   ca_cert_identifier     = "rds-ca-rsa2048-g1"
 
-  backup_retention_period   = 7
+  backup_retention_period   = var.backup_retention_days
   backup_window             = "07:00-08:00"
   maintenance_window        = "sun:08:30-sun:09:30"
   copy_tags_to_snapshot     = true
-  deletion_protection       = true
-  skip_final_snapshot       = false
-  final_snapshot_identifier = "${var.name_prefix}-postgres-final"
+  deletion_protection       = var.ephemeral ? false : true
+  skip_final_snapshot       = var.ephemeral
+  final_snapshot_identifier = var.ephemeral ? null : "${var.name_prefix}-postgres-final"
 
   auto_minor_version_upgrade      = true
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]

@@ -25,3 +25,9 @@ variable "kms_key_arns" {
 variable "object_lock_days" {
   type = number
 }
+
+variable "ephemeral" {
+  description = "Entorno desechable: permite destruirlo sin conservar nada."
+  type        = bool
+  default     = false
+}

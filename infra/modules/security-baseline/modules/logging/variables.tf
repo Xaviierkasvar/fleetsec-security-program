@@ -29,3 +29,9 @@ variable "log_retention_days" {
 variable "alert_emails" {
   type = set(string)
 }
+
+variable "multi_region" {
+  description = "Trail en todas las regiones."
+  type        = bool
+  default     = true
+}

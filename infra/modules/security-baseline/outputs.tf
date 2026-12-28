@@ -22,3 +22,24 @@ output "cloudfront_domain_name" {
   description = "Destino del registro DNS público."
   value       = module.edge.cloudfront_domain_name
 }
+
+output "alb_dns_name" {
+  description = "Nombre del ALB. Es la entrada cuando no hay CloudFront."
+  value       = module.edge.alb_dns_name
+}
+
+output "ecr_repository_url" {
+  description = "Repositorio de la imagen de la API."
+  value       = module.compute.repository_url
+}
+
+output "migration" {
+  description = "Datos para lanzar la tarea migrator con aws ecs run-task."
+  value = {
+    cluster         = module.compute.cluster_name
+    task_definition = module.compute.task_definition_arns["migrator"]
+    log_group       = module.compute.log_group_names["migrator"]
+    subnets         = module.network.subnet_ids["app"]
+    security_groups = [module.network.security_group_ids["app"]]
+  }
+}
