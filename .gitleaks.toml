@@ -19,6 +19,13 @@ keywords = ["password", "passwd", "pwd"]
 [[rules]]
 id = "fleetsec-jwt-signing-key"
 description = "Clave de firma JWT asignada como literal"
-regex = '''(?i)\b\w*(?:jwt|signing)_?(?:\w*_)?(?:key|secret)\b["']?(?:\s*:\s*[\w.\[\]| ]+)?\s*[:=,]\s*["']([^"'\s${}<>]{16,})["']'''
+regex = '''(?i)\b\w*(?:jwt|signing)_?(?:\w*_)?(?:key|secret)\b["']?(?:(?:\s*:\s*[\w.\[\]| ]+)?\s*[:=]\s*(?:\w+\((?:default=)?)?)["']([^"'\s${}<>]{16,})["']'''
+secretGroup = 1
+keywords = ["jwt", "signing"]
+
+[[rules]]
+id = "fleetsec-jwt-signing-key-default"
+description = "Clave de firma JWT como valor por defecto de una variable de entorno"
+regex = '''(?i)(?:getenv|environ\.get)\(\s*["']\w*(?:jwt|signing)\w*["']\s*,\s*["']([^"'\s${}<>]{16,})["']'''
 secretGroup = 1
 keywords = ["jwt", "signing"]
