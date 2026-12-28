@@ -28,12 +28,20 @@ updates:
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
     commit-message: {prefix: build, include: scope}
+    # Cambiar de Python exige actualizar a la vez requires-python, uv.lock y los gates.
+    ignore:
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
 
   - package-ecosystem: docker-compose
     directories: [/, /lab, /security/tools, /security/zap]
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
     commit-message: {prefix: build, include: scope}
+    # PostgreSQL debe coincidir con la versión de RDS que define infra/.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: terraform
     directories: [/infra/envs/demo, /infra/envs/aws-demo]
