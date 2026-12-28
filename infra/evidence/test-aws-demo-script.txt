@@ -41,6 +41,12 @@ OK    la copia del estado queda fuera del repositorio
 OK    down no da por limpio un servicio sin comprobar
 OK    down avisa del bucket retenido
 OK    down admite las CMK de las que depende el bucket
+OK    con la retención vigente no se reintenta
+OK    down muestra una CMK activa que no está en el estado
+OK    retención vencida y el bucket sigue: es un fallo
+OK    con la retención vencida se reintenta tres veces
+OK    bucket sin versiones que no se borra: es un fallo
+OK    no se pudo leer la retención: es un fallo
+OK    muchos recursos junto al bucket: no se dan por retenidos
 OK    down no admite otro recurso junto al bucket
 OK    down del día siguiente termina limpio
-[código de salida: 0]

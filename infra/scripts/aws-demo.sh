@@ -313,14 +313,28 @@ borrar_logs_automaticos() {
   fi
 }
 
-# El bucket retenido y las CMK, que Terraform no puede borrar antes que él.
-solo_retenido() { # recursos en el estado | bucket
-  grep -qxF "$2" <<<"$1" && ! grep -vxF "$2" <<<"$1" | grep -qv '^module\.security_baseline\.module\.kms\.aws_kms_key\.'
+# Fecha en que vence Object Lock para el último objeto. Vacía si ya venció o no se conoce.
+fin_retencion() { # bucket
+  local ultimo vence
+  ultimo=$(aws s3api list-object-versions --bucket "$1" --output json --query 'max_by(Versions || `[]`, &LastModified).LastModified' 2>/dev/null | jq -r '. // empty') || return 0
+  [[ -n $ultimo ]] || return 0
+  vence=$(date -u -d "$ultimo + 1 day" +%s) || return 0
+  if ((vence > $(date -u +%s))); then date -u -d "@$vence" '+%F %T UTC'; fi
+}
+
+# Solo quedan el bucket con retención vigente y las CMK, que Terraform no puede borrar antes que
+# él. Con la retención vencida, que el bucket siga ahí es un fallo.
+solo_retenido() { # recursos en el estado | dirección del bucket | nombre del bucket
+  grep -qxF "$2" <<<"$1" || return 1
+  [[ -z $(grep -vxF "$2" <<<"$1" | grep -v '^module\.security_baseline\.module\.kms\.aws_kms_key\.') ]] || return 1
+  vence=$(fin_retencion "$3")
+  [[ -n $vence ]]
 }
 
 cmd_down() {
   exigir_cuenta; iniciar; certificado; variables
   local quedan rotacion bucket="module.security_baseline.module.storage.aws_s3_bucket.this[\"evidence\"]" i restantes rc=0
+  local nombre=$PREFIJO-evidence-$CUENTA vence='' claves
   quedan=$(tf state list)
   echo "Recursos en el estado: $(grep -c . <<<"$quedan" || true)"
   confirmar "Se destruirá todo, con sus datos y sin copia final."
@@ -335,7 +349,7 @@ cmd_down() {
   for i in 1 2 3; do
     tf destroy -no-color -auto-approve "${VARS[@]}" 2>&1 | tee "$BASE/destroy-$i.log" | redactar || true
     quedan=$(tf state list)
-    [[ -n $quedan ]] && ! solo_retenido "$quedan" "$bucket" || break
+    if [[ -z $quedan ]] || solo_retenido "$quedan" "$bucket" "$nombre"; then break; fi
     sleep 60
   done
   rm -f "$BASE/image.json" "$BASE/service.json"
@@ -343,14 +357,14 @@ cmd_down() {
 
   echo; echo "Comprobación por servicio y por etiquetas:"
   restantes=$(residuos) || rc=1
-  if solo_retenido "$quedan" "$bucket"; then
-    local nombre ultimo
-    nombre=$PREFIJO-evidence-$CUENTA
-    ultimo=$(aws s3api list-object-versions --bucket "$nombre" --output json --query 'max_by(Versions, &LastModified).LastModified' | jq -r '. // empty')
+  if solo_retenido "$quedan" "$bucket" "$nombre"; then
     echo "Queda el bucket de evidencias: Object Lock COMPLIANCE impide borrarlo antes de 1 día."
-    [[ -z $ultimo ]] || echo "Repite '$0 down' después de: $(date -u -d "$ultimo + 1 day" '+%F %T UTC')"
+    echo "Repite '$0 down' después de: $vence"
     echo "Hasta entonces siguen activas las CMK, de las que depende: unos 0,03 USD al día cada una."
-    restantes=$(grep -vxF "S3: $nombre" <<<"$restantes" | grep -v '^KMS ' || true)
+    restantes=$(grep -vxF "S3: $nombre" <<<"$restantes" || true)
+    # Más claves activas que en el estado: alguna quedó sin gestionar y hay que mostrarla.
+    claves=$(grep -c 'aws_kms_key' <<<"$quedan" || true)
+    if (($(grep -c '^KMS .*:key/' <<<"$restantes" || true) <= claves)); then restantes=$(grep -v '^KMS .*:key/' <<<"$restantes" || true); fi
     [[ -n $restantes || $rc != 0 ]] || return 3
   fi
   if [[ -n $restantes || -n $quedan || $rc != 0 ]]; then

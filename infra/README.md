@@ -260,7 +260,7 @@ Protecciones del script:
 
 `down` destruye, borra los grupos de registro que crean RDS y ECS por su cuenta y comprueba servicio por servicio y por etiquetas. Si una consulta falla, no da el resultado por limpio.
 
-La primera vez termina con código 3: quedan las 7 CMK, que cuestan unos 0,23 USD al día en total, y el bucket de evidencias que depende de ellas, porque COMPLIANCE impide borrar cada objeto hasta un día después de escribirlo, también a root. El script indica desde cuándo **repetir `down`**, que lo elimina. El almacenamiento de esos registros cuesta además 0,023 USD por GB y mes.
+La primera vez termina con código 3: quedan las 7 CMK, que cuestan unos 0,23 USD al día en total, y el bucket de evidencias que depende de ellas, porque COMPLIANCE impide borrar cada objeto hasta un día después de escribirlo, también a root. El script indica desde cuándo **repetir `down`**, que lo elimina. Si después de esa hora el bucket sigue ahí, lo trata como un fallo y termina con código 1. El almacenamiento de esos registros cuesta además 0,023 USD por GB y mes.
 
 El 2026-12-28 tardó 35 minutos. Terraform agotó 20 esperando la baja del servicio de ECS, que AWS ya daba por inactivo, y el script completó el borrado en el segundo intento.
 
