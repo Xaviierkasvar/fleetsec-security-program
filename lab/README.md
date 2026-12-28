@@ -19,7 +19,7 @@ remediación verificable.
 | `exploits/requirements.txt` | Dependencias de los PoC con hashes |
 | `exploits/evidence/` | Evidencia versionada: `<id>.txt` (laboratorio) y `<id>.secure.txt` (app segura) |
 | `compose.yml` | Servicios `lab`, `lab-db`, `imds`, `aws` (incluido desde la raíz) |
-| `.gitleaksignore` | Huellas de los dos secretos deliberados (V-10) |
+| `.gitleaksignore` | Huellas de los tres secretos deliberados (V-10) |
 
 ## Uso (comando único reproducible)
 
@@ -32,7 +32,9 @@ make exploits-secure  # Los mismos PoC contra la app segura: 12 BLOQUEADO y 2 N/
 
 Los dos N/A son X-01 y X-02: sus rutas solo existen en el laboratorio, así que no hay nada que bloquear.
 
-`lab/exploits/run.sh` crea el entorno con `uv` e instala las dependencias con `--require-hashes`. `run_all.py` ejecuta los PoC uno tras otro, porque V-07 agota a propósito el límite de intentos de la IP; oculta secretos y tokens, y guarda la evidencia. Termina con código 0 solo si todos cumplen lo esperado. Si V-08 no puede leer los logs del servicio atacado (`POC_LOG_CMD`), el resultado es ERROR, nunca BLOQUEADO.
+`lab/exploits/run.sh` crea el entorno con `uv` e instala las dependencias con `--require-hashes`. `run_all.py` ejecuta los PoC uno tras otro, porque V-07 agota a propósito el límite de intentos de la IP; oculta secretos y tokens, y guarda la evidencia. Termina con código 0 solo si todos cumplen lo esperado. Si V-08 no encuentra su propio registro en los logs del servicio atacado (`POC_LOG_CMD`), el resultado es ERROR, nunca BLOQUEADO. V-03 necesita salida a Internet para su flujo legítimo.
+
+> `make up` levanta también el laboratorio, con ejecución remota de comandos y CORS abierto. Ejecútalo solo en un equipo local, no navegues por sitios ajenos mientras esté activo y ciérralo con `make down`. No lo uses en una VM de nube: su red ocupa `169.254.169.0/24` y taparía el servicio de metadatos real.
 
 ## Endurecimiento del contenedor y salida de red
 
@@ -46,14 +48,15 @@ Lo que el contenedor del laboratorio **sí** tiene restringido (ver `compose.yml
 
 Lo que **no** está aislado, a propósito y declarado sin ambigüedad:
 
-- La red `metadata` es `internal: true`: no tiene salida a Internet; solo conecta
-  `lab` con el mock `imds` en 169.254.169.254, necesario para el PoC de SSRF (V-03).
+- La red `metadata` es `internal: true`: no tiene salida a Internet. Conecta `lab` y
+  `app` con el mock `imds` en 169.254.169.254, para probar el SSRF (V-03) contra
+  ambas. Por eso `lab` y `app` también se alcanzan entre sí.
 - La red `lab-net` es un puente normal con **salida a Internet** por NAT de Docker.
   El contenedor `lab` conserva esa salida **a propósito**: el endpoint de webhooks
   consulta URLs arbitrarias y el defecto SSRF (V-03) es precisamente esa capacidad.
   Por tanto, el contenedor **no** está aislado de la red: no se afirma lo contrario.
-  Los PoC solo atacan servicios del propio laboratorio; no se dirige tráfico a
-  terceros ni a AWS real.
+  Los PoC solo atacan servicios locales. La única petición a un tercero es legítima:
+  V-03 consulta `http://example.com/`. Nada se dirige a AWS real.
 
 ## Catálogo de defectos
 
