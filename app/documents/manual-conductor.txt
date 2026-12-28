@@ -1,0 +1,2 @@
+Manual ficticio del conductor FleetSec.
+Documento de prueba sin datos reales.
