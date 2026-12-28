@@ -19,7 +19,7 @@ ADMIN = "arn:aws:iam::aws:policy/AdministratorAccess"
 USER = "arn:aws:iam::111122223333:user/svc-monitoring"
 BUCKET = "fleetpay-prod-drivers"
 COLUMNS = ["eventTime", "eventSource", "eventName", "errorCode", "userIdentity.arn",
-           "requestParameters.policyArn", "requestParameters.bucketName", "query"]
+           "requestParameters.policyArn", "requestParameters.bucketName", "query", "sqli_suspect"]
 
 
 def flatten(event: dict, prefix: str = "") -> dict:
@@ -99,6 +99,12 @@ def test_sqli_detected(query):
 ])
 def test_sqli_ignores_legitimate(query):
     assert run(R3, [{"query": query}]) == []
+
+
+@pytest.mark.parametrize("suspect,fires", [(True, True), (False, False), (None, False)])
+def test_sqli_flag_on_redacted_query(suspect, fires):
+    """La redacción borra el ataque de la consulta; queda el indicador de la aplicación."""
+    assert len(run(R3, [{"query": "token=[REDACTADO]", "sqli_suspect": suspect}])) == fires
 
 
 def reads(count: int, seconds: float, arn: str = USER, bucket: str = BUCKET, error: str | None = None) -> list:
