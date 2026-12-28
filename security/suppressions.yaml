@@ -22,6 +22,16 @@ supresiones:
     fecha: 2026-12-27
     responsable: Xaviierkasvar
     vencimiento: 2027-06-25
+  - id: SUP-034
+    herramienta: gitleaks
+    regla: fleetsec-jwt-signing-key
+    ambito:
+      - lab/vulnerable/app/settings.py
+    razon: >-
+      Clave de firma ficticia de la falla V-10. Solo la usa el laboratorio.
+    fecha: 2026-12-28
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
   - id: SUP-004
     herramienta: zizmor
     regla: dangerous-triggers
