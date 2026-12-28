@@ -97,9 +97,8 @@ def test_los_gates_se_ejecutan_desde_main():
 def test_ningun_gate_comparte_cache_con_codigo_del_pr():
     """Una caché que escribe un job con código del PR puede alterar el gate que la restaura."""
     jobs = yaml.safe_load((RAIZ / ".github/workflows/security.yml").read_text())["jobs"]
-    con_cache = {n: str(p["with"]["key"]) for n, j in jobs.items() for p in j["steps"] if "actions/cache" in p.get("uses", "")}
-    assert set(con_cache) == {"sca", "image", "iac"}
-    assert con_cache["iac"].split("-")[0] != con_cache["sca"].split("-")[0]
+    con_cache = [n for n, j in jobs.items() for p in j["steps"] if "actions/cache" in p.get("uses", "")]
+    assert con_cache == ["iac"]
     assert "enable-cache: false" in (RAIZ / ".github/actions/preparar/action.yml").read_text()
 
 
