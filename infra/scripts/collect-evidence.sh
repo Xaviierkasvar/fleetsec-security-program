@@ -47,6 +47,9 @@ bg fmt run fmt.txt terraform fmt -check -recursive "$INFRA"
 bg validate run validate.txt terraform validate -no-color
 bg plan plan
 bg test run test.txt terraform test -no-color
+bg validate-aws-demo run validate-aws-demo.txt terraform -chdir="$INFRA/envs/aws-demo" validate -no-color
+bg test-aws-demo run test-aws-demo.txt terraform -chdir="$INFRA/envs/aws-demo" test -no-color
+bg script-aws-demo run test-aws-demo-script.txt "$INFRA/scripts/test-aws-demo.sh"
 bg mutaciones run test-mutations.txt "$INFRA/scripts/test-mutations.sh"
 bg politica run test-policy.txt "$INFRA/scripts/test-policy.sh"
 bg checkov scan

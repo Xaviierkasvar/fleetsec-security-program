@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# terraform simulado para test-aws-demo.sh.
+shift # -chdir
+echo "terraform $*" >>"$FALSO_REGISTRO"
+case "$1 ${2:-}" in
+  "plan "*) for a in "$@"; do [[ $a == -out=* ]] && echo plan >"${a#-out=}"; done ;;
+  "show "*) cat "$FALSO_PLAN" ;;
+  "state list") [[ ! -f $FALSO_ESTADO ]] || cat "$FALSO_ESTADO" ;;
+  "destroy "*) echo "${FALSO_QUEDA:-}" | grep . >"$FALSO_ESTADO" || true ;;
+  "output "*)
+    case "$*" in
+      *alb_dns_name) printf 127.0.0.1 ;;
+      *domain_name) printf api.fleetsec.example ;;
+      *ecr_repository_url) printf 123456789012.dkr.ecr.us-east-2.amazonaws.com/fleetsec-aws-demo/app ;;
+      *migration) echo '{"cluster":"c","task_definition":"t","log_group":"g","subnets":["s"],"security_groups":["sg"]}' ;;
+    esac ;;
+esac

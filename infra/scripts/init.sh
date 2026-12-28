@@ -5,5 +5,6 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
 docker image inspect "$CHECKOV_IMAGE" >/dev/null 2>&1 || docker pull --quiet "$CHECKOV_IMAGE"
-cd "$INFRA/envs/demo"
-terraform init -no-color -lockfile=readonly
+for env in demo aws-demo; do
+  terraform -chdir="$INFRA/envs/$env" init -no-color -lockfile=readonly
+done

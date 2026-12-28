@@ -37,7 +37,7 @@ mutate iam-comodin "$mods/compute/main.tf" '["rds-db:connect"]' '["rds-db:*"]' a
 mutate rds-publico "$mods/database/main.tf" 'publicly_accessible    = false' 'publicly_accessible    = true' data.tftest.hcl "RDS tiene endpoint público" & pids+=($!)
 mutate kms-sin-rotacion "$mods/kms/main.tf" 'enable_key_rotation     = true' 'enable_key_rotation     = false' data.tftest.hcl "Toda CMK debe rotar cada año" & pids+=($!)
 mutate object-lock-governance "$mods/storage/main.tf" 'mode = "COMPLIANCE"' 'mode = "GOVERNANCE"' data.tftest.hcl "no tiene Object Lock COMPLIANCE" & pids+=($!)
-mutate trail-una-region "$mods/logging/main.tf" 'is_multi_region_trail         = true' 'is_multi_region_trail         = false' detection.tftest.hcl "CloudTrail debe ser multirregión" & pids+=($!)
+mutate trail-una-region "$mods/logging/main.tf" 'is_multi_region_trail         = var.multi_region' 'is_multi_region_trail         = false' detection.tftest.hcl "CloudTrail debe ser multirregión" & pids+=($!)
 mutate cache-sin-tls "$mods/cache/main.tf" 'transit_encryption_mode    = "required"' 'transit_encryption_mode    = "preferred"' data.tftest.hcl "Valkey admite conexiones sin TLS" & pids+=($!)
 mutate guardduty-solo-high "$mods/detection/main.tf" 'numeric = [">=", 4, "<", 7]' 'numeric = [">=", 7]' detection.tftest.hcl "ConsoleLoginSuccess.B (Medium) no genera aviso" & pids+=($!)
 
