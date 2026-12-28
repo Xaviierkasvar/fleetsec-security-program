@@ -32,6 +32,9 @@ detection:
       - 'information_schema.'
       - 'pg_catalog.'
       - 'sqlite_master'
+  # La aplicación evalúa la consulta antes de redactarla: cubre ataques dentro de campos sensibles.
+  app_flag:
+    sqli_suspect: true
   condition: 1 of them
 falsepositives:
   - Pruebas de seguridad autorizadas (DAST del pipeline, pentest); filtrar por src_ip conocida
