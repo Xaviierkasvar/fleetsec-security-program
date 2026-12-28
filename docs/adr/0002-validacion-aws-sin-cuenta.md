@@ -1,6 +1,6 @@
 # ADR-0002: Validar la infraestructura AWS sin cuenta real
 
-- Estado: aceptado
+- Estado: aceptado. El [ADR-0009](0009-despliegue-real-desechable.md) lo complementa con un despliegue real
 - Fecha: 2026-12-27
 
 ## Contexto
