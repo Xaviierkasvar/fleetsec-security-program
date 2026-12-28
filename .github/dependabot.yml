@@ -1,0 +1,42 @@
+version: 2
+
+# Siete días de espera: las versiones maliciosas suelen retirarse en ese plazo. Las
+# actualizaciones de seguridad de Dependabot no esperan.
+updates:
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/preparar]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: build, include: scope}
+    groups:
+      actions: {patterns: ["*"]}
+
+  - package-ecosystem: uv
+    directories: [/app, /security/gates]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: build, include: scope}
+
+  - package-ecosystem: pip
+    directories: [/detection/tests, /lab/exploits]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: build, include: scope}
+
+  - package-ecosystem: docker
+    directories: [/app, /lab/vulnerable, /lab/vulnerable/imds]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: build, include: scope}
+
+  - package-ecosystem: docker-compose
+    directories: [/, /lab, /security/tools, /security/zap]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: build, include: scope}
+
+  - package-ecosystem: terraform
+    directories: [/infra/envs/demo, /infra/envs/aws-demo]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: build, include: scope}
