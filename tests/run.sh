@@ -29,4 +29,8 @@ export TEST_REDIS_URL="redis://$(docker port "$rd" 6379/tcp)/0"
 # Desde tests/ se aplica testpaths y no se recogen las pruebas de otros componentes.
 cd "$raiz/tests"
 export PYTHONDONTWRITEBYTECODE=1
+# Las pruebas no deben depender de las credenciales AWS del equipo ni usarlas.
+unset AWS_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+unset AWS_CONTAINER_CREDENTIALS_RELATIVE_URI AWS_CONTAINER_CREDENTIALS_FULL_URI AWS_WEB_IDENTITY_TOKEN_FILE AWS_ROLE_ARN
+export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
 uv run --project "$raiz/app" --frozen pytest -c pytest.ini "$@"
