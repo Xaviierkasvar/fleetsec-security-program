@@ -2,6 +2,7 @@ import logging
 from collections.abc import Iterator
 
 import boto3
+from botocore.exceptions import BotoCoreError
 from fastapi import Request
 from sqlalchemy import URL, Engine, create_engine, event, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -64,12 +65,12 @@ def _engine_iam(settings: Settings) -> Engine:
 def warm_up(engine: Engine) -> None:
     """Abre la primera conexión antes de aceptar tráfico, para que no la espere un usuario.
 
-    Si la base no responde, la API arranca igual: reiniciarla no la arreglaría.
+    Si la base o las credenciales IAM no responden, la API arranca igual: reiniciarla no la arreglaría.
     """
     try:
         with engine.connect() as conexion:
             conexion.execute(text("SELECT 1"))
-    except SQLAlchemyError as error:
+    except (SQLAlchemyError, BotoCoreError) as error:
         logger.warning("base de datos no disponible al arrancar: %s", type(error).__name__)
 
 
