@@ -1,0 +1,324 @@
+# Única vía para aceptar un hallazgo. Lo valida fleetsec_gates.supresiones: todos los campos son
+# obligatorios, el ámbito es exacto y la vigencia máxima es de 180 días. Una entrada vencida deja
+# de aplicar y además hace fallar el pipeline.
+supresiones:
+  - id: SUP-002
+    herramienta: gitleaks
+    regla: aws-access-token
+    ambito:
+      - lab/vulnerable/app/settings.py
+    razon: >-
+      Credencial ficticia de la falla V-10. Solo funciona contra el AWS simulado del laboratorio.
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-003
+    herramienta: gitleaks
+    regla: generic-api-key
+    ambito:
+      - lab/vulnerable/app/settings.py
+    razon: >-
+      Credencial ficticia de la falla V-10. Solo funciona contra el AWS simulado del laboratorio.
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-004
+    herramienta: zizmor
+    regla: dangerous-triggers
+    ambito:
+      - .github/workflows/break-glass.yml
+    razon: >-
+      workflow_run ejecuta el código de main y nunca descarga ni ejecuta el del PR. Es lo que impide que un PR altere su propio control.
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-005
+    herramienta: checkov
+    regla: CKV_AWS_31
+    ambito:
+      - infra/modules/security-baseline/modules/cache/main.tf
+    razon: >-
+      Falso positivo. El token va en auth_token_wo, que esta versión no reconoce. Lo comprueba terraform test (cache)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-006
+    herramienta: checkov
+    regla: CKV2_AWS_57
+    ambito:
+      - infra/modules/security-baseline/modules/cache/main.tf
+    razon: >-
+      El token se rota a la vez en ElastiCache y aquí subiendo token_version. Una rotación solo del secreto los desincronizaría
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-007
+    herramienta: checkov
+    regla: CKV2_AWS_57
+    ambito:
+      - infra/modules/security-baseline/modules/compute/main.tf
+    razon: >-
+      Rotar la clave de firma invalida todas las sesiones. Se rota subiendo jwt_key_version, no por calendario
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-008
+    herramienta: checkov
+    regla: CKV2_AWS_48
+    ambito:
+      - infra/modules/security-baseline/modules/config/main.tf
+    razon: >-
+      Exige recursos globales en cada región, lo que los duplica. Se graban solo en la principal
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-009
+    herramienta: checkov
+    regla: CKV2_AWS_69
+    ambito:
+      - infra/modules/security-baseline/modules/database/main.tf
+    razon: >-
+      Falso positivo. rds.force_ssl=1 está en el parameter group y lo comprueba terraform test (database)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-010
+    herramienta: checkov
+    regla: CKV2_AWS_3
+    ambito:
+      - infra/modules/security-baseline/modules/detection/main.tf
+    razon: >-
+      Pide administración desde Organizations. Aquí se activa por región en una sola cuenta
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-011
+    herramienta: checkov
+    regla: CKV_AWS_186
+    ambito:
+      - infra/modules/security-baseline/modules/detection/main.tf
+    razon: >-
+      Lista pública de IP maliciosas. Con SSE-S3, GuardDuty la lee sin abrir la CMK de registros
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-012
+    herramienta: checkov
+    regla: CKV2_AWS_76
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      KnownBadInputs (Log4j) está en BLOCK. La regla exige además AnonymousIpList, inútil aquí porque el origen siempre es CloudFront
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-013
+    herramienta: checkov
+    regla: CKV_AWS_378
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      TLS termina en el ALB. El tramo interno solo lo alcanza el SG del ALB
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-014
+    herramienta: checkov
+    regla: CKV2_AWS_32
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      Usa la política gestionada SecurityHeadersPolicy por ID, que Checkov no resuelve
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-015
+    herramienta: checkov
+    regla: CKV_AWS_86
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      Usa registro estándar v2 (aws_cloudwatch_log_delivery), que esta regla no reconoce
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-016
+    herramienta: checkov
+    regla: CKV_AWS_374
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      La geo-restricción está en WAF, que admite excepciones. La nativa no
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-017
+    herramienta: checkov
+    regla: CKV_AWS_310
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      Un solo origen regional. La conmutación exige una segunda región, fuera del alcance
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-018
+    herramienta: checkov
+    regla: CKV_AWS_305
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      Es una API, no hay objeto raíz
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-019
+    herramienta: checkov
+    regla: CKV2_AWS_47
+    ambito:
+      - infra/modules/security-baseline/modules/edge/main.tf
+    razon: >-
+      La web ACL incluye KnownBadInputs (Log4j) en BLOCK. Checkov no sigue la referencia entre módulos
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-020
+    herramienta: checkov
+    regla: CKV_AWS_252
+    ambito:
+      - infra/modules/security-baseline/modules/logging/main.tf
+    razon: >-
+      SNS por cada archivo entregado genera ruido. Las alertas salen de los metric filters
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-021
+    herramienta: checkov
+    regla: CKV_AWS_231
+    ambito:
+      - infra/modules/security-baseline/modules/network/main.tf
+    razon: >-
+      El rango efímero contiene 3389, pero la regla 11 lo niega antes. Lo comprueba terraform test (network)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-022
+    herramienta: checkov
+    regla: CKV2_AWS_5
+    ambito:
+      - infra/modules/security-baseline/modules/network/main.tf
+    razon: >-
+      Falso positivo. Se adjunta en otro submódulo a través de un output
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-023
+    herramienta: checkov
+    regla: CKV_AWS_144
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      La copia entre regiones duplica el dato personal en otra jurisdicción. Se difiere a un análisis de transferencia (Ley 1581, art. 26)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-024
+    herramienta: checkov
+    regla: CKV2_AWS_62
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      La detección de acceso usa eventos de datos de CloudTrail y GuardDuty S3 Protection, no notificaciones del bucket
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-025
+    herramienta: checkov
+    regla: CKV_AWS_145
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      access-logs solo admite SSE-S3 por limitación del servicio. Los demás usan CMK y lo comprueba terraform test
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-026
+    herramienta: checkov
+    regla: CKV_AWS_18
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      access-logs no puede registrarse a sí mismo. Los demás lo tienen y lo comprueba terraform test
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-027
+    herramienta: checkov
+    regla: CKV2_AWS_6
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      Falso positivo. Checkov no enlaza recursos hermanos con for_each. Lo comprueba terraform test (storage)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-028
+    herramienta: checkov
+    regla: CKV2_AWS_61
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      Falso positivo por for_each. Lo comprueba terraform test (storage)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-029
+    herramienta: checkov
+    regla: CKV_AWS_19
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      Falso positivo por for_each. Lo comprueba terraform test (storage)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-030
+    herramienta: checkov
+    regla: CKV_AWS_21
+    ambito:
+      - infra/modules/security-baseline/modules/storage/main.tf
+    razon: >-
+      Falso positivo por for_each. Lo comprueba terraform test (storage)
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-031
+    herramienta: checkov
+    regla: CKV_AWS_293
+    ambito:
+      - infra/envs/aws-demo/main.tf
+    razon: >-
+      Entorno desechable. down debe poder borrar RDS
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-032
+    herramienta: checkov
+    regla: CKV_AWS_150
+    ambito:
+      - infra/envs/aws-demo/main.tf
+    razon: >-
+      Entorno desechable. down debe poder borrar el ALB
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
+  - id: SUP-033
+    herramienta: checkov
+    regla: CKV_AWS_67
+    ambito:
+      - infra/envs/aws-demo/main.tf
+    razon: >-
+      El plan gratuito de AWS no admite funciones multirregión
+    fecha: 2026-12-27
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25
