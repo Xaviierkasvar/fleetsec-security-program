@@ -2,7 +2,7 @@
 title: "Informe VAPT — API FleetSec"
 subtitle: "Evaluación de seguridad de aplicaciones y remediación verificada"
 author: "Programa de Seguridad FleetSec"
-date: "2026-12-27"
+date: "2026-12-28"
 lang: es
 ---
 
@@ -48,9 +48,10 @@ activo el control automático que impide que estos fallos vuelvan a producción.
 - **Qué se evaluó:** la API de telemetría de FleetSec y todos sus puntos de
   acceso (`docs/contrato-tecnico.md`), en dos versiones: una copia con los fallos
   (laboratorio) y la versión corregida.
-- **Entorno:** laboratorio local. Sin pruebas contra AWS real ni contra terceros.
+- **Entorno:** laboratorio local. Ningún ataque sale de él. La única petición externa
+  es legítima: el flujo permitido de V-03 consulta `http://example.com/`.
 - **Enfoque:** caja gris, con cuentas de prueba de conductor y de administrador.
-- **Fecha:** 2026-12-27.
+- **Fecha:** 2026-12-28.
 
 **Reproducibilidad y evidencia.** Cada prueba se ejecuta con un único comando y
 deja su evidencia versionada en `lab/exploits/evidence/`, la carpeta a la que se
@@ -114,7 +115,7 @@ un token de conductor (PR:L).
 - **OWASP 2021:** A10 Server-Side Request Forgery.
 - **Impacto C/I/D:** C **alta** (robo de credenciales del rol), cambio de ámbito al plano de metadatos; I baja, D nula. **Ley 1581:** art. 4(g): el robo de credenciales abre la puerta a los datos personales almacenados.
 - **PoC:** `lab/exploits/v03_ssrf.py` — `POST /webhooks/test` apuntando al servicio de metadatos de EC2 (`169.254.169.254`), en la ruta de credenciales IAM del rol (`.../iam/security-credentials/<rol>`); devuelve las credenciales (mock IMDS).
-- **Flujo legítimo comprobado:** `POST /webhooks/test` a un host permitido (`example.com`) no es bloqueado por la política (no responde 400).
+- **Flujo legítimo comprobado:** `POST /webhooks/test` a un host permitido (`example.com`) responde 200. Requiere salida a Internet; sin ella, el resultado es ERROR.
 - **Relación con el incidente (bloque 04):** es la **misma clase de técnica** (robo de credenciales de instancia) observada en el activo 10.0.2.45, pero según `ir/rca.md` el SSRF tiene **confianza baja** como vector de entrada del incidente; no se afirma que sea «el vector» ni «el mismo patrón».
 - **Evidencia:** `evidence/v03_ssrf.txt` · `evidence/v03_ssrf.secure.txt` (400).
 - **Remediación real** (`app/fleetsec/ssrf.py`): allowlist de host y puerto, solo http/https, resolución DNS con rechazo de direcciones no públicas (`is_public_address`), conexión a la IP ya validada (anti DNS-rebinding), sin redirecciones, con tope de tiempo y tamaño.
@@ -153,7 +154,7 @@ un token de conductor (PR:L).
     - Contextual `AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N` = **6.5 (Medium)** (descarga autenticada).
 - **OWASP 2021:** A01 Broken Access Control.
 - **Impacto C/I/D:** C **alta** (lectura de archivos arbitrarios). **Ley 1581:** art. 4(g).
-- **PoC:** `lab/exploits/v06_path_traversal.py` — `GET /documents?file=../secret.txt`.
+- **PoC:** `lab/exploits/v06_path_traversal.py` — `GET /documents?file=../secret.txt` y otras tres variantes. Solo cuenta como bloqueado si las cuatro responden 404.
 - **Flujo legítimo comprobado:** `GET /documents?file=manual-conductor.txt` devuelve el documento (200).
 - **Evidencia:** `evidence/v06_path_traversal.txt` · `evidence/v06_path_traversal.secure.txt` (404).
 - **Remediación real** (`app/fleetsec/documents.py`): nombre validado por regex, exigir `ruta.resolve().parent == raiz`, apertura con `O_NOFOLLOW`, solo ficheros regulares y tope de tamaño; además autorización por propietario.
@@ -179,8 +180,8 @@ un token de conductor (PR:L).
     - Contextual `AV:L/AC:L/PR:H/UI:N/S:U/C:H/I:N/A:N` = **4.4 (Medium)** (leer los logs exige acceso local privilegiado).
 - **OWASP 2021:** A09 Security Logging and Monitoring Failures.
 - **Impacto C/I/D:** C **alta** sobre datos personales. **Ley 1581:** art. 4(g) seguridad, 4(h) confidencialidad y 17(d) conservación segura: cédula, teléfono, correo y contraseña en texto plano en los logs.
-- **PoC:** `lab/exploits/v08_pii_logs.py` — tras un registro con datos marcados, se leen los logs del servicio atacado (`POC_LOG_CMD`), se comprueba **primero** que la petición quedó registrada y luego se buscan cédula, teléfono, correo y contraseña.
-- **Flujo legítimo comprobado:** la petición enviada aparece en los logs del objetivo (si no, el resultado es ERROR, nunca BLOQUEADO).
+- **PoC:** `lab/exploits/v08_pii_logs.py` — tras un registro con datos marcados, se leen los logs del servicio atacado (`POC_LOG_CMD`), se comprueba **primero** que contienen el id del usuario recién creado y luego se buscan cédula, teléfono, correo y contraseña.
+- **Flujo legítimo comprobado:** el registro responde 201 y su id aparece en los logs del objetivo (si no, el resultado es ERROR, nunca BLOQUEADO).
 - **Evidencia:** `evidence/v08_pii_logs.txt` · `evidence/v08_pii_logs.secure.txt` (petición registrada, PII redactada).
 - **Remediación real** (`app/fleetsec/redaction.py`, `logging_config.py`): filtro en el logger raíz que redacta tokens, cabeceras de autorización, credenciales en URL, correos, teléfonos y cédulas, en mensaje, argumentos y `query` (con decodificación múltiple).
 - **Prueba:** `tests/security/test_v08_pii_logs.py`.
@@ -192,8 +193,8 @@ un token de conductor (PR:L).
     - Contextual idéntico = **6.5 (Medium)**.
 - **OWASP 2021:** A01 Broken Access Control.
 - **Impacto C/I/D:** C **alta** (datos de otros titulares). **Ley 1581:** art. 4(f) acceso restringido.
-- **PoC:** `lab/exploits/v09_idor.py` — con el token de Ana, `GET /trips/2` (viaje de Beto).
-- **Flujo legítimo comprobado:** Ana accede a su propio viaje (200).
+- **PoC:** `lab/exploits/v09_idor.py` — con el token de Ana, se pide un viaje que Beto sí puede leer.
+- **Flujo legítimo comprobado:** Ana y Beto leen cada uno su propio viaje (200).
 - **Evidencia:** `evidence/v09_idor.txt` · `evidence/v09_idor.secure.txt` (404).
 - **Remediación real** (`app/fleetsec/repositories.py`): `trip_of()` filtra por `Trip.id == trip_id` **y** `Trip.owner_id == owner_id`.
 - **Prueba:** `tests/security/test_v09_idor.py`.
@@ -205,9 +206,9 @@ un token de conductor (PR:L).
     - Contextual `AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N` = **9.1 (Critical)**.
 - **OWASP 2021:** A05 Security Misconfiguration (con A07).
 - **Impacto C/I/D:** C e I **altas** (suplantación de admin y uso de credenciales de nube). **Ley 1581:** art. 4(g), 17(d).
-- **PoC:** `lab/exploits/v10_hardcoded.py` — (1) la clave de firma tomada del **código fuente** firma un token de admin aceptado por el laboratorio; (2) la credencial AWS del código se usa **directamente** contra moto: `sts get-caller-identity` y creación/lectura de un bucket ficticio. Gitleaks detecta ambas claves.
+- **PoC:** `lab/exploits/v10_hardcoded.py` — (1) la clave de firma tomada del **código fuente** firma un token de admin aceptado por el laboratorio, que rechaza con 401 el mismo token firmado con una clave inventada; (2) la credencial AWS del código firma llamadas a STS y S3 en moto. **Límite:** moto no valida credenciales, así que esta parte demuestra que la clave está expuesta, no que AWS la aceptaría. Gitleaks detecta las tres claves.
 - **Flujo legítimo comprobado:** un token emitido por `/auth/login` accede a `/me` (200).
-- **Evidencia:** `evidence/v10_hardcoded.txt` (token forjado aceptado; bucket leído contra moto) · `evidence/v10_hardcoded.secure.txt` (token forjado rechazado, 401).
+- **Evidencia:** `evidence/v10_hardcoded.txt` (token forjado aceptado; con clave inventada, 401) · `evidence/v10_hardcoded.secure.txt` (token forjado rechazado, 401).
 - **Remediación real** (`app/fleetsec/config.py`): todos los secretos se leen del entorno como `SecretStr` sin valores por defecto; `jwt_signing_key` se valida (>= 32 bytes, no predecible) y la app **no arranca** si falta o es débil. Las credenciales AWS vienen del rol IAM de la tarea (bloque 03), nunca del código. **Se migra a variable de entorno, no a otro archivo del repo.**
 - **Prueba:** `tests/security/test_v10_secrets.py`.
 
@@ -222,7 +223,7 @@ bloqueadas.
 | X-01 | 78 Inyección de comandos | 8.8 High | C/I/D altas · 4(g) | N/A: ruta `/lab/ping` no existe |
 | X-02 | 502 Deserialización insegura | 8.8 High | C/I/D altas · 4(g) | N/A: ruta `/lab/restore` no existe |
 | X-03 | 862 Autorización ausente | 6.5 Medium | C alta · 4(f) | 403 (exige rol admin) |
-| X-04 | 942 CORS permisivo | 5.9 Medium | C alta · 4(f) | sin cabeceras CORS para origen externo |
+| X-04 | 942 CORS permisivo | 5.9 Medium | C alta, I baja · 4(f) | sin cabeceras CORS para origen externo |
 
 
 # Mapa de superficie de ataque
@@ -249,20 +250,24 @@ Credenciales embebidas (V-10) y CORS (X-04) son transversales a toda la superfic
 
 # Estado de la remediación (verificado)
 
-Las 14 remediaciones están en `app/` y se validan con doble prueba:
+Las diez vulnerabilidades del enunciado y dos adicionales (X-03 y X-04) están
+remediadas en `app/`. Las funciones de X-01 y X-02 se eliminaron. Se comprueba con
+dos tipos de prueba:
 
-- **Unitaria:** `make test` — 353 pruebas en verde (incluye `tests/security/`).
-- **De extremo a extremo (2026-12-27):**
+- **Unitaria:** `make test` — 354 pruebas en verde (incluye `tests/security/`).
+- **De extremo a extremo (2026-12-28):**
   - Copia vulnerable -> **14/14 EXPLOTADO** (`evidence/lab.md`).
   - Versión corregida -> **12/14 BLOQUEADO + 2 N/A, 0 ERROR** (`evidence/secure.md`).
 
-Cada hallazgo cumple el criterio del enunciado: (1) payload malicioso -> rechazo y
-(2) flujo legítimo -> OK, con evidencia en ambos sentidos.
+Los doce hallazgos remediados cumplen el criterio del enunciado: (1) payload malicioso -> rechazo y
+(2) flujo legítimo -> OK, con evidencia en ambos sentidos. En X-01 y X-02 no hay flujo
+legítimo que comprobar, porque la función no existe.
 
 # Nota sobre detección de secretos
 
-Gitleaks detecta los dos secretos **deliberados** de V-10 en
-`lab/vulnerable/app/settings.py` (reglas `aws-access-token` y `generic-api-key`).
-Ambos están registrados por huella exacta en `lab/.gitleaksignore` —no por
-carpeta—, de modo que cualquier secreto nuevo seguiría fallando. Con esas dos
+Gitleaks detecta los tres secretos **deliberados** de V-10 en
+`lab/vulnerable/app/settings.py`: los dos de AWS con sus reglas públicas
+(`aws-access-token` y `generic-api-key`) y la clave JWT con una regla propia
+(`fleetsec-jwt-signing-key`), porque las públicas no la reconocen. Están registrados por huella exacta en `lab/.gitleaksignore` —no por
+carpeta—, de modo que cualquier secreto nuevo seguiría fallando. Con esas tres
 huellas registradas, el escaneo del repositorio queda limpio.
