@@ -113,14 +113,14 @@ Pasos posteriores a la fusión del pipeline, en este orden:
 - Los jobs independientes corren en paralelo y un push nuevo cancela el análisis anterior del PR.
 - En un PR, Semgrep analiza solo los archivos modificados de `app/`; al trabajar archivo a archivo, el resultado sobre ellos es el mismo. `iac`, `build`, `image`, `dast`, `tests` y `sast-lab` se omiten si no cambió lo que analizan.
 - En `main`, a diario y cuando cambia `.github/` o `security/`, se ejecuta todo.
-- Se guardan en caché la base de Trivy (por día), los proveedores de Terraform y las capas de la imagen. El ruleset de Semgrep y los paquetes de uv se descargan siempre: su caché la compartirían jobs que ejecutan código del PR.
+- Se guardan en caché los proveedores de Terraform y las capas de la imagen. La base de Trivy, el ruleset de Semgrep y los paquetes de uv se descargan siempre: un job con código del PR podría escribir en su caché y alterar el gate que la restaura.
 
 Objetivo: 15 minutos como máximo. Los límites de tiempo del camino más largo (`changes`, `build`, `dast`, `issues`, `security-gate`) suman 15, y una prueba lo comprueba. No incluyen la espera por un runner.
 
 | Paso | Local (s) | Actions (s) |
 |---|---|---|
 | `secrets` | 1,2 | 15 |
-| `sast` (en Actions, con las pruebas de reglas) | 14,1 | 49 |
+| `sast` (reglas + `app/`) | 14,1 | 49 |
 | `sast-lab` | 9,4 | 46 |
 | `sca` | 0,7 | 27 |
 | `tests` | 20,0 | 49 |
