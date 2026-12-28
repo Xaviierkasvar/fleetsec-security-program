@@ -1,0 +1,31 @@
+rules:
+  - id: xml-inseguro
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Parser XML que admite DTD o entidades. Use defusedxml con forbid_dtd=True, o
+      lxml con resolve_entities=False, load_dtd=False y no_network=True.
+    metadata:
+      category: security
+      cwe: "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp: "A02:2025"
+      hallazgo: V-04
+    pattern-either:
+      - pattern: lxml.etree.XMLParser(..., resolve_entities=True, ...)
+      - pattern: lxml.etree.XMLParser(..., load_dtd=True, ...)
+      - pattern: lxml.etree.XMLParser(..., no_network=False, ...)
+      - patterns:
+          - pattern: lxml.etree.XMLParser(...)
+          - pattern-not: lxml.etree.XMLParser(..., resolve_entities=$V, ...)
+      - pattern: lxml.etree.fromstring($X)
+      - pattern: lxml.etree.parse($X)
+      - pattern: lxml.etree.XML($X)
+      - pattern: xml.etree.ElementTree.fromstring(...)
+      - pattern: xml.etree.ElementTree.parse(...)
+      - pattern: xml.etree.ElementTree.iterparse(...)
+      - pattern: xml.etree.ElementTree.XML(...)
+      - pattern: xml.dom.minidom.parseString(...)
+      - pattern: xml.dom.minidom.parse(...)
+      - pattern: xml.sax.parseString(...)
+      - pattern: xml.sax.parse(...)
+      - pattern: xml.sax.make_parser(...)

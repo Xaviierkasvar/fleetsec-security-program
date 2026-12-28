@@ -1,0 +1,55 @@
+# Fallas de lab/ que el job sast-lab exige detectar. `contiene` ancla cada hallazgo a su
+# código, para que otro hallazgo de la misma regla no oculte una pérdida de detección.
+detectables:
+  - id: V-01
+    fichero: lab/vulnerable/app/main.py
+    contiene: cur.execute(sql)
+    reglas: [sql-interpolado, sqlalchemy-execute-raw-query]
+  - id: V-02
+    fichero: lab/vulnerable/app/security.py
+    contiene: '"verify_signature": False'
+    reglas: [jwt-algoritmos-no-fijos, unverified-jwt-decode]
+  - id: V-04
+    fichero: lab/vulnerable/app/main.py
+    contiene: resolve_entities=True
+    reglas: [xml-inseguro]
+  - id: V-08
+    fichero: lab/vulnerable/app/main.py
+    contiene: login attempt email
+    reglas: [pii-en-logs]
+  - id: X-01
+    fichero: lab/vulnerable/app/main.py
+    contiene: shell=True
+    reglas: [subprocess-shell-true]
+  - id: X-02
+    fichero: lab/vulnerable/app/main.py
+    contiene: pickle.loads
+    reglas: [avoid-insecure-deserialization]
+  - id: X-04
+    fichero: lab/vulnerable/app/main.py
+    contiene: allow_origins=["*"]
+    reglas: [wildcard-cors]
+
+# Lo que estas reglas no ven. No es una supresión: es el límite de la técnica.
+no_detectables:
+  - id: V-03
+    motivo: El ruleset público no modela el cuerpo de FastAPI como origen ni httpx como destino.
+    cubierta_por: tests/security/test_v03_ssrf.py
+  - id: V-05
+    motivo: Aceptar el campo role es sintácticamente igual que aceptar cualquier otro campo.
+    cubierta_por: tests/security/test_v05_mass_assignment.py
+  - id: V-06
+    motivo: El ruleset público no sigue parámetros de FastAPI hasta open().
+    cubierta_por: tests/security/test_v06_path_traversal.py
+  - id: V-07
+    motivo: Es la ausencia de un control; no hay código que señalar.
+    cubierta_por: tests/security/test_v07_rate_limit.py
+  - id: V-09
+    motivo: Requiere saber qué usuario es dueño del viaje.
+    cubierta_por: tests/security/test_v09_idor.py
+  - id: V-10
+    motivo: Semgrep no la señala. La detecta Gitleaks, que es su control.
+    cubierta_por: job secrets
+  - id: X-03
+    motivo: Autorización ausente; requiere conocer la política de roles.
+    cubierta_por: tests/security/test_v09_idor.py

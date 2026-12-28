@@ -1,0 +1,38 @@
+rules:
+  - id: jwt-algoritmos-no-fijos
+    languages: [python]
+    severity: ERROR
+    message: >-
+      jwt.decode sin una lista literal de algoritmos permitidos, con "none" o con la
+      verificación de firma desactivada. Fije algorithms=["HS256"] (o el que use) y no
+      desactive verify_signature.
+    metadata:
+      category: security
+      cwe: "CWE-347: Improper Verification of Cryptographic Signature"
+      owasp: "A07:2025"
+      hallazgo: V-02
+    patterns:
+      - pattern-either:
+          # Sin algorithms, o con un valor que no se resuelve a literales.
+          - patterns:
+              - pattern: jwt.decode(...)
+              - pattern-not: jwt.decode(..., algorithms=["...", ...], ...)
+              - pattern-not: jwt.decode(..., algorithms=("...", ...), ...)
+              - pattern-not: jwt.decode($T, $K, ["...", ...], ...)
+          # Literal seguido de un elemento dinámico.
+          - patterns:
+              - pattern: "jwt.decode(..., algorithms=[..., $ALG, ...], ...)"
+              - metavariable-pattern:
+                  metavariable: $ALG
+                  patterns:
+                    - pattern: $X
+                    - pattern-not: '"..."'
+          - patterns:
+              - pattern-either:
+                  - pattern: 'jwt.decode(..., algorithms=[..., "$ALG", ...], ...)'
+                  - pattern: 'jwt.decode($T, $K, [..., "$ALG", ...], ...)'
+              - metavariable-regex:
+                  metavariable: $ALG
+                  regex: (?i)^none$
+          - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+          - pattern: jwt.decode(..., verify=False, ...)
