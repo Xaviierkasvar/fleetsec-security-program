@@ -83,12 +83,14 @@ def test_supresion_vigente_y_vencida(supresion):
 
 
 def test_imagen():
-    def img(sev):
+    def img(sev, **extra):
         return {"Results": [{"Class": "os-pkgs", "Vulnerabilities": [
-            {"VulnerabilityID": "CVE-1", "PkgName": "libc6", "Severity": sev}]}]}
+            {"VulnerabilityID": "CVE-1", "PkgName": "libc6", "Severity": sev, **extra}]}]}
 
     assert evaluar_imagen(img("CRITICAL"), NADA)[0]
     assert evaluar_imagen(img("HIGH"), NADA)[0] == []
+    assert evaluar_imagen(img("HIGH", FixedVersion="2.0"), NADA)[0]
+    assert evaluar_imagen(img("MEDIUM", FixedVersion="2.0"), NADA)[0] == []
     bloqueos, notas = evaluar_imagen(img("UNKNOWN"), NADA)
     assert bloqueos == [] and any("AVISO" in n and "libc6" in n for n in notas)
     assert not any("AVISO" in n for n in evaluar_imagen(img("LOW"), NADA)[1])

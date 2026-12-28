@@ -75,3 +75,8 @@ def test_sbom():
     assert evaluar_sbom({"bomFormat": "CycloneDX", "components": [so, lib]}, {"fastapi"})[0] == []
     assert evaluar_sbom({"bomFormat": "CycloneDX", "components": [so]}, {"fastapi"})[0]
     assert evaluar_sbom({"bomFormat": "CycloneDX", "components": [lib]}, {"fastapi"})[0]
+
+
+def test_imagenes_fuera_de_from():
+    assert de_dockerfile("# syntax=docker/dockerfile:latest\nFROM scratch\n") == ["docker/dockerfile:latest"]
+    assert de_compose("services:\n  a:\n    build:\n      dockerfile_inline: 'FROM alpine:latest'\n") == ["alpine:latest"]
