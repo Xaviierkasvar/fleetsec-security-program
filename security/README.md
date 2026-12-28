@@ -16,7 +16,7 @@ secrets, policy, gates-tests, exenciones ─────────────
 
 | Job | Bloquea | En local |
 |---|---|---|
-| `secrets` | Secretos en el historial de todas las ramas y en el árbol, o un historial que no se pudo leer entero. Comprueba además que las claves conocidas del laboratorio se siguen detectando y no cambiaron de valor | `security/tools/secretos.sh` |
+| `secrets` | Secretos en el historial de todas las ramas y en el árbol, o un historial que no se pudo leer entero. Comprueba además que las claves conocidas del laboratorio se siguen detectando y nunca tuvieron otro valor | `security/tools/secretos.sh` |
 | `gates-tests` | Pruebas de los gates y de las reglas de Semgrep | `security/tools/pruebas.sh` |
 | `policy` | Supresiones no válidas, archivos de configuración que relajan una herramienta, imágenes sin versión y digest, `actionlint`, `shellcheck`, `zizmor` | `security/tools/politica.sh` |
 | `sast` | CRITICAL o HIGH en `app/`, un archivo de Git sin analizar o ninguno analizado | `security/semgrep/run.sh app` |
@@ -81,10 +81,10 @@ ZAP escanea la misma imagen que analiza `image`, levantada con Compose en el run
 - Actions fijadas por SHA e imágenes por digest. No se usan `trivy-action` ni `setup-trivy`, comprometidas en marzo de 2026 (CVE-2026-33634).
 - Permisos mínimos por job, sin credenciales persistidas ni `pull_request_target`. Los datos del evento entran por variables de entorno, nunca interpolados en un script.
 - `tools/compose.yml` reúne las versiones de las herramientas para que Dependabot las actualice. Terraform y `ruleset.lock` se actualizan a mano.
-- En un PR, los scripts, las reglas, las supresiones y las solicitudes de break-glass salen de `main`. Las pruebas de los gates y de las reglas, y `sast-lab`, usan la versión del PR, en jobs sin ningún otro gate.
-- `dast` toma de `main` también Compose y las contraseñas de prueba: del PR solo ejecuta la imagen, en su contenedor. Una variable o un servicio nuevos se fusionan antes que el código que los necesita.
+- En un PR, los scripts, las reglas, las supresiones y las solicitudes de break-glass salen de `main`. Las pruebas de los gates y de las reglas, y `sast-lab`, usan la versión del PR, en jobs sin ningún otro gate y sin compartir caché con ellos.
+- `dast` toma de `main` también Compose y las contraseñas de prueba: del PR solo ejecuta la imagen, en su contenedor. Una variable, un servicio o un cambio de `app/db-init` se fusionan antes que el código que los necesita.
 - Las cachés quedan fuera del repositorio. Se rechaza todo archivo en `.main` o `reports/`, con los que un PR podría aportar una base de vulnerabilidades falsa u ocultar código.
-- **Límites de Gitleaks:** no revisa mensajes de commit, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Tampoco reconoce una clave JWT sin comillas y de baja entropía.
+- **Límites de Gitleaks:** no revisa mensajes de commit, archivos en UTF-16, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Tampoco reconoce una clave JWT sin comillas y de baja entropía.
 - **Límite:** el archivo del workflow sí es el del PR, así que un cambio en `.github/` puede saltarse los gates. También salen del PR los scripts y la política de Checkov de `infra/`. Lo cubrirá la revisión de CODEOWNERS cuando se active, y solo será independiente si la hace otra persona.
 
 ### Cambiar el pipeline
@@ -113,14 +113,14 @@ Pasos posteriores a la fusión del pipeline, en este orden:
 - Los jobs independientes corren en paralelo y un push nuevo cancela el análisis anterior del PR.
 - En un PR, Semgrep analiza solo los archivos modificados de `app/`; al trabajar archivo a archivo, el resultado sobre ellos es el mismo. `iac`, `build`, `image`, `dast`, `tests` y `sast-lab` se omiten si no cambió lo que analizan.
 - En `main`, a diario y cuando cambia `.github/` o `security/`, se ejecuta todo.
-- Se guardan en caché la base de Trivy (por día), los proveedores de Terraform, las capas de la imagen, el ruleset y los paquetes de uv.
+- Se guardan en caché la base de Trivy (por día), los proveedores de Terraform y las capas de la imagen. El ruleset de Semgrep y los paquetes de uv se descargan siempre: su caché la compartirían jobs que ejecutan código del PR.
 
 Objetivo: 15 minutos como máximo. Los límites de tiempo del camino más largo (`changes`, `build`, `dast`, `issues`, `security-gate`) suman 15, y una prueba lo comprueba. No incluyen la espera por un runner.
 
 | Paso | Local (s) | Actions (s) |
 |---|---|---|
 | `secrets` | 1,2 | 15 |
-| `sast` (reglas + `app/`) | 14,1 | 49 |
+| `sast` (en Actions, con las pruebas de reglas) | 14,1 | 49 |
 | `sast-lab` | 9,4 | 46 |
 | `sca` | 0,7 | 27 |
 | `tests` | 20,0 | 49 |
@@ -131,4 +131,4 @@ Objetivo: 15 minutos como máximo. Los límites de tiempo del camino más largo 
 | `dast` | 60,4 | 108 |
 | **Total del workflow** | no aplica | **202** (3 min 22 s) |
 
-Medidas locales del 2026-12-27, una ejecución por paso, con imágenes, base de Trivy y proveedores ya descargados. Las de Actions son del 2026-12-28, duración completa de cada job con las cachés disponibles, en la [ejecución 52230725804](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52230725804). Desde entonces, las pruebas de los gates van en su propio job, en paralelo.
+Medidas locales del 2026-12-27, una ejecución por paso, con imágenes, base de Trivy y proveedores ya descargados. Las de Actions son del 2026-12-28, duración completa de cada job con las cachés disponibles, en la [ejecución 52230725804](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52230725804). Desde entonces, las pruebas de los gates y de las reglas van en su propio job, en paralelo.
