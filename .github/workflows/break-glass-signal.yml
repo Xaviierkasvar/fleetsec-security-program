@@ -1,0 +1,25 @@
+name: break-glass-signal
+
+# Solo avisa de que cambió un PR o una de sus revisiones. No tiene permisos ni lee el
+# código: la evaluación la hace break-glass.yml, que GitHub toma siempre de main.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+concurrency:
+  group: break-glass-signal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  aviso:
+    name: aviso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo "PR modificado o revisado"

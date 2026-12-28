@@ -1,0 +1,50 @@
+name: break-glass
+
+# Publica en el PR el estado break-glass/aprobaciones y, al autorizar, abre el Issue.
+#
+# Por qué workflow_run: pull_request_review ejecuta el workflow tal como lo deja el PR,
+# que podría alterar su propio control. workflow_run toma este archivo de main. No hay
+# checkout del PR: su solicitud se lee por la API y se trata como dato.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [break-glass-signal]
+    types: [completed]
+  # Un check verde no caduca solo: vuelve a bloquear los PR cuya exención venció.
+  schedule:
+    - cron: "*/30 * * * *"
+
+permissions: {}
+
+# Cada ejecución consulta el estado actual, así que basta con la más reciente.
+concurrency:
+  group: break-glass-${{ github.event.workflow_run.head_sha || 'caducidad' }}
+  cancel-in-progress: true
+
+jobs:
+  evaluar:
+    name: evaluar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.0"
+          # Sin caché: este job tiene permisos de escritura y no debe confiar en ella.
+          enable-cache: false
+      - env:
+          BASE: ${{ github.workspace }}
+          ENLACE: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          source security/tools/lib.sh
+          if [[ -n $HEAD ]]; then gate breakglass evaluar --head "$HEAD"; else gate breakglass caducar; fi
