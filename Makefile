@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := help
-.PHONY: help hooks test-hooks env up down test sigma ir-rehearsal iac
+ENV_FILE ?= .env
+LOGS = docker compose -f $(CURDIR)/docker-compose.yml logs --no-color --since 5m
+.PHONY: help hooks test-hooks env up down test exploits exploits-secure sigma ir-rehearsal iac
 
 help: ## Lista los comandos disponibles
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -21,6 +23,17 @@ down: ## Detiene el entorno y borra sus datos
 
 test: ## Ejecuta las pruebas de seguridad contra PostgreSQL y Redis reales
 	./tests/run.sh -q
+
+exploits: ## Ataca el laboratorio: los 14 PoC deben explotarlo
+	set -a; . $(abspath $(ENV_FILE)); set +a; \
+	SEED_ADMIN_PASSWORD="$$LAB_SEED_ADMIN_PASSWORD" SEED_USER_PASSWORD="$$LAB_SEED_USER_PASSWORD" \
+	POC_LOG_CMD="$(LOGS) lab" ./lab/exploits/run.sh
+
+# Reiniciar Redis borra los intentos de login de una ejecución anterior.
+exploits-secure: ## Repite los PoC contra la app segura: ninguno debe funcionar
+	set -a; . $(abspath $(ENV_FILE)); set +a; docker compose restart redis && \
+	docker compose up -d --wait redis app && \
+	POC_LOG_CMD="$(LOGS) app" ./lab/exploits/run.sh --expect-blocked --base-url http://localhost:8000
 
 sigma: ## Valida las reglas Sigma y las ejecuta contra eventos de prueba
 	./detection/tests/run.sh
