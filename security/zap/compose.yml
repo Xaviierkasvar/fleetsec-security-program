@@ -1,0 +1,33 @@
+# Sobrescribe docker-compose.yml solo para el DAST. Uso: security/zap/run.sh
+services:
+  app:
+    ports: !override
+      - "127.0.0.1::8000"
+    # Sin la red metadata: el escaneo no la usa y su subred coincide con la del
+    # servicio de metadatos del propio runner.
+    networks: !override
+      - frontend
+      - backend
+    environment:
+      # El limitador sigue activo. Con el umbral normal (5) respondería 429 a casi todo
+      # el escaneo de /auth/login y no se probaría su lógica. run.sh comprueba al final
+      # que sigue bloqueando.
+      LOGIN_MAX_ATTEMPTS: "100"
+      LOGIN_WINDOW_SECONDS: "300"
+
+  zap:
+    image: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    command: ["zap.sh", "-cmd", "-silent", "-autorun", "/zap/wrk/plan.yaml"]
+    environment:
+      # Se hereda del entorno de run.sh: el token no pasa por ficheros ni argumentos.
+      ZAP_AUTH_HEADER_VALUE:
+      ZAP_AUTH_HEADER_SITE: app
+    volumes:
+      - ${DAST_TRABAJO:?lo define run.sh}:/zap/wrk
+    networks:
+      - frontend
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 4g

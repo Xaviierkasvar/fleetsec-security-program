@@ -1,0 +1,88 @@
+# Plan del Automation Framework. La cabecera Authorization la añade ZAP desde
+# ZAP_AUTH_HEADER_VALUE; aquí no hay credenciales.
+env:
+  contexts:
+    - name: fleetsec
+      urls:
+        - http://app:8000
+      includePaths:
+        - http://app:8000/.*
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 20
+      scanOnlyInScope: true
+
+  # Peticiones válidas de partida. Van antes que openapi porque ZAP conserva la primera de cada
+  # operación: así el escaneo activo muta una aceptada y no un ejemplo que recibe 422.
+  - type: requestor
+    requests:
+      - name: importar viaje
+        url: http://app:8000/trips/import
+        method: POST
+        headers:
+          - "Content-Type: application/xml"
+        data: <trip><origin>Bogota</origin><destination>Medellin</destination><distance_km>415</distance_km></trip>
+        responseCode: 201
+      - name: registro
+        url: http://app:8000/auth/register
+        method: POST
+        headers:
+          - "Content-Type: application/json"
+        data: '{"email":"zap@fleetsec.example","password":"ficticia-ficticia","full_name":"Zap Ficticio","national_id":"1000000010","phone":"+573000000010"}'
+        responseCode: 201
+      # La semilla crea los viajes 1 y 2; el 3 es el importado, propiedad del usuario del token.
+      - name: viaje propio
+        url: http://app:8000/trips/3
+        method: GET
+        responseCode: 200
+      - name: documento común
+        url: http://app:8000/documents?file=manual-conductor.txt
+        method: GET
+        responseCode: 200
+
+  - type: openapi
+    parameters:
+      apiFile: /zap/wrk/openapi.json
+      targetUrl: http://app:8000
+      context: fleetsec
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 1
+
+  - type: activeScan
+    parameters:
+      context: fleetsec
+      # Sin límite por regla: ZAP la cortaría sin que el informe lo refleje. Si se agota el
+      # límite total, el gate bloquea por escaneo incompleto.
+      maxRuleDurationInMins: 0
+      maxScanDurationInMins: 3
+      threadPerHost: 8
+    policyDefinition:
+      defaultStrength: medium
+      defaultThreshold: medium
+      rules:
+        # XSS en el DOM: abre un navegador, y la API no sirve HTML.
+        - id: 40026
+          threshold: "off"
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 1
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap.json
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: zap.html
