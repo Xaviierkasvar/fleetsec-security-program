@@ -26,7 +26,7 @@ Excepción temporal y auditada para fusionar un PR concreto cuando un gate lo bl
 
 - **Aprobaciones.** Cuentan personas, no cuentas, según `personas.yaml` de `main`. Deben figurar en CODEOWNERS y aprobar el último commit. No cuentan la persona que solicita ni quien aportó commits, aunque usen otra cuenta, ni las aprobaciones retiradas o de un commit anterior. Si un dueño pide cambios, no se autoriza.
 - **Identidad.** Si un commit no está vinculado a una cuenta de GitHub, no se sabe quién lo hizo y no se autoriza.
-- **Alcance.** PR y commit exactos. Un commit nuevo exige otra solicitud.
+- **Alcance.** PR y commit exactos. Un commit nuevo exige otra solicitud. Una vencida no se renueva sobre el mismo commit: hay que añadir otro.
 - **Doble verificación.** Al usar la exención se vuelven a contar las aprobaciones por la API. Fusionar el archivo sin ellas no exime nada.
 - **Inmutabilidad.** Una solicitud no se modifica ni se borra: queda en el historial de Git.
 - **Caducidad.** Vencida la solicitud, los gates vuelven a bloquear. Cada 30 minutos, además, se marca en rojo el PR que aún conserve un resultado verde obtenido con ella.

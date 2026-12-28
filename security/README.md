@@ -9,21 +9,22 @@ changes ─┬─ sast-lab, sca, tests, detection, iac ────────�
          ├─ sast ─────────────────────────┐                     │
          └─ build (imagen + SBOM) ─┬─ dast ─┴─ issues (en main) ├─► security-gate
                                    └─ image                     │
-secrets, policy, exenciones ────────────────────────────────────┘
+secrets, policy, gates-tests, exenciones ───────────────────────┘
 ```
 
 ## Gates
 
 | Job | Bloquea | En local |
 |---|---|---|
-| `secrets` | Cualquier secreto en el historial de todas las ramas. Comprueba además que la credencial conocida del laboratorio se sigue detectando | `security/tools/secretos.sh` |
-| `policy` | Pruebas de los gates, supresiones no válidas, archivos de configuración que relajan una herramienta, imágenes sin versión y digest, `actionlint`, `shellcheck`, `zizmor` | `security/tools/politica.sh` |
-| `sast` | CRITICAL o HIGH en `app/`, un archivo de Git sin analizar o ninguno analizado | `security/semgrep/run.sh reglas && security/semgrep/run.sh app` |
+| `secrets` | Secretos en el historial de todas las ramas y en el árbol, o un historial que no se pudo leer entero. Comprueba además que las claves conocidas del laboratorio se siguen detectando y no cambiaron de valor | `security/tools/secretos.sh` |
+| `gates-tests` | Pruebas de los gates y de las reglas de Semgrep | `security/tools/pruebas.sh` |
+| `policy` | Supresiones no válidas, archivos de configuración que relajan una herramienta, imágenes sin versión y digest, `actionlint`, `shellcheck`, `zizmor` | `security/tools/politica.sh` |
+| `sast` | CRITICAL o HIGH en `app/`, un archivo de Git sin analizar o ninguno analizado | `security/semgrep/run.sh app` |
 | `sast-lab` | Que se deje de detectar alguna falla de `semgrep/lab-expected.yaml` | `security/semgrep/run.sh lab` |
 | `sca` | CVSS v3 ≥ 8.0 en dependencias directas y ≥ 9.0 en indirectas | `security/tools/sca.sh dependencias` |
 | `iac` | `fmt`, `validate`, `plan`, `terraform test`, mutaciones y cualquier fallo de Checkov, incluido 22 o 3389 abiertos a Internet | `infra/scripts/init.sh && security/tools/iac.sh` |
 | `build` | Imagen que no construye, o SBOM CycloneDX no válido o incompleto | `security/tools/sca.sh sbom <imagen.tar>` |
-| `image` | Vulnerabilidades CRITICAL, tengan o no corrección | `security/tools/sca.sh imagen <imagen.tar>` |
+| `image` | Vulnerabilidades CRITICAL, y HIGH con corrección publicada | `security/tools/sca.sh imagen <imagen.tar>` |
 | `dast` | Alertas High de ZAP, cobertura menor del 80 % o escaneo cortado por tiempo | `security/zap/run.sh` |
 | `tests`, `detection` | Pruebas de `app/` y de las reglas Sigma | `tests/run.sh`, `detection/tests/run.sh` |
 
@@ -34,15 +35,15 @@ Los comandos locales necesitan Docker, uv y jq; `iac`, también Terraform. El ta
 | Gate | Semgrep | ZAP | Trivy (imagen) | Efecto |
 |---|---|---|---|---|
 | CRITICAL | `CRITICAL` o un valor desconocido | No existe | `CRITICAL` | Bloquea |
-| HIGH | `ERROR`, `HIGH`, o cualquiera con impacto y probabilidad `HIGH` | `High`, su máximo | `HIGH` | Bloquea en Semgrep y ZAP; en la imagen, se informa |
+| HIGH | `ERROR`, `HIGH`, o cualquiera con impacto y probabilidad `HIGH` | `High`, su máximo | `HIGH` | Bloquea en Semgrep y ZAP; en la imagen, solo si tiene corrección |
 | MEDIUM | `WARNING`, `MEDIUM` | `Medium` | `MEDIUM` | Se informa y abre un Issue en `main`, salvo en la imagen |
 | LOW | `INFO`, `LOW` | `Low`, `Informational` | `LOW` | Se informa |
 
 Del ruleset público de Semgrep solo cuentan las reglas de categoría `security`.
 
-**SCA.** El gate usa la puntuación CVSS v3 más alta entre las fuentes de Trivy, no su severidad: pueden no coincidir. Sin CVSS v3 decide por severidad: bloquea HIGH, CRITICAL y UNKNOWN en directas, y CRITICAL y UNKNOWN en indirectas. Trivy obtiene la relación directa o indirecta de `uv.lock`, y el gate la contrasta con `pyproject.toml`. Si no se conoce, como en `requirements.txt`, aplica el umbral de las directas. Trivy no incluye los grupos de desarrollo de `uv.lock`.
+**SCA.** El gate usa la puntuación CVSS v3 más alta entre las fuentes de Trivy, no su severidad: pueden no coincidir. Sin CVSS v3 decide por severidad: bloquea HIGH, CRITICAL y UNKNOWN en directas, y CRITICAL y UNKNOWN en indirectas. Trivy obtiene la relación directa o indirecta de `uv.lock`, y el gate la contrasta con `pyproject.toml`. Si no se conoce, como en `requirements.txt`, aplica el umbral de las directas. Trivy no incluye los grupos de desarrollo de `uv.lock`. Lo que queda por debajo del umbral se informa, sin abrir Issue.
 
-**Imagen.** Solo bloquea CRITICAL. El 2026-12-28 había 36 hallazgos HIGH, de 15 CVE: todos en paquetes de Debian 13 y ninguno con corrección publicada. Bloquearlos pararía toda entrega sin que nadie pudiera resolverlo. El job indica cuáles tienen corrección; si aparece alguna, hay que actualizar la imagen base.
+**Imagen.** Desviación deliberada de «HIGH bloquea»: un HIGH sin corrección publicada solo se informa. El 2026-12-28 había 36 hallazgos HIGH, de 15 CVE: todos en paquetes de Debian 13 y ninguno con corrección publicada. Bloquearlos pararía toda entrega sin que nadie pudiera resolverlo. En cuanto alguno la tenga, el gate bloquea hasta actualizar la imagen base.
 
 Trivy clasifica los paquetes de Debian con la severidad que les da Debian, y otros escáneres no coinciden: ECR marcó como CRITICAL dos CVE de Perl que Trivy daba por MEDIUM. Por eso el gate también avisa, sin bloquear, de los paquetes con vulnerabilidades sin severidad asignada. Perl se retiró de la imagen.
 
@@ -80,7 +81,10 @@ ZAP escanea la misma imagen que analiza `image`, levantada con Compose en el run
 - Actions fijadas por SHA e imágenes por digest. No se usan `trivy-action` ni `setup-trivy`, comprometidas en marzo de 2026 (CVE-2026-33634).
 - Permisos mínimos por job, sin credenciales persistidas ni `pull_request_target`. Los datos del evento entran por variables de entorno, nunca interpolados en un script.
 - `tools/compose.yml` reúne las versiones de las herramientas para que Dependabot las actualice. Terraform y `ruleset.lock` se actualizan a mano.
-- En un PR, los scripts, las reglas, las supresiones y las solicitudes de break-glass salen de `main`. Las pruebas de los gates y de las reglas, y `sast-lab`, usan la versión del PR.
+- En un PR, los scripts, las reglas, las supresiones y las solicitudes de break-glass salen de `main`. Las pruebas de los gates y de las reglas, y `sast-lab`, usan la versión del PR, en jobs sin ningún otro gate.
+- `dast` toma de `main` también Compose y las contraseñas de prueba: del PR solo ejecuta la imagen, en su contenedor. Una variable o un servicio nuevos se fusionan antes que el código que los necesita.
+- Las cachés quedan fuera del repositorio. Se rechaza todo archivo en `.main` o `reports/`, con los que un PR podría aportar una base de vulnerabilidades falsa u ocultar código.
+- **Límites de Gitleaks:** no revisa mensajes de commit, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Tampoco reconoce una clave JWT sin comillas y de baja entropía.
 - **Límite:** el archivo del workflow sí es el del PR, así que un cambio en `.github/` puede saltarse los gates. También salen del PR los scripts y la política de Checkov de `infra/`. Lo cubrirá la revisión de CODEOWNERS cuando se active, y solo será independiente si la hace otra persona.
 
 ### Cambiar el pipeline
@@ -113,18 +117,18 @@ Pasos posteriores a la fusión del pipeline, en este orden:
 
 Objetivo: 15 minutos como máximo. Los límites de tiempo del camino más largo (`changes`, `build`, `dast`, `issues`, `security-gate`) suman 15, y una prueba lo comprueba. No incluyen la espera por un runner.
 
-| Paso | Local (s) | Actions, sin caché | Actions, con caché |
-|---|---|---|---|
-| `secrets` | 1,2 | pendiente | pendiente |
-| `sast` (reglas + `app/`) | 14,1 | pendiente | pendiente |
-| `sast-lab` | 9,4 | pendiente | pendiente |
-| `sca` | 0,7 | pendiente | pendiente |
-| `tests` | 20,0 | pendiente | pendiente |
-| `detection` | 1,4 | pendiente | pendiente |
-| `iac` | 41,0 | pendiente | pendiente |
-| `build`, solo SBOM | 1,9 | pendiente | pendiente |
-| `image` | 0,6 | pendiente | pendiente |
-| `dast` | 60,4 | pendiente | pendiente |
-| **Total del workflow** | no aplica | pendiente | pendiente |
+| Paso | Local (s) | Actions (s) |
+|---|---|---|
+| `secrets` | 1,2 | 15 |
+| `sast` (reglas + `app/`) | 14,1 | 49 |
+| `sast-lab` | 9,4 | 46 |
+| `sca` | 0,7 | 27 |
+| `tests` | 20,0 | 49 |
+| `detection` | 1,4 | 14 |
+| `iac` | 41,0 | 94 |
+| `build`, solo SBOM | 1,9 | 33 |
+| `image` | 0,6 | 28 |
+| `dast` | 60,4 | 108 |
+| **Total del workflow** | no aplica | **202** (3 min 22 s) |
 
-Medidas locales del 2026-12-27, una ejecución por paso, con imágenes, base de Trivy y proveedores ya descargados.
+Medidas locales del 2026-12-27, una ejecución por paso, con imágenes, base de Trivy y proveedores ya descargados. Las de Actions son del 2026-12-28, duración completa de cada job con las cachés disponibles, en la [ejecución 52230725804](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52230725804). Desde entonces, las pruebas de los gates van en su propio job, en paralelo.
