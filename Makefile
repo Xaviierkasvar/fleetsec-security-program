@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 ENV_FILE ?= .env
 LOGS = docker compose -f $(CURDIR)/docker-compose.yml logs --no-color --since 5m
-.PHONY: help hooks test-hooks env up down test exploits exploits-secure sigma ir-rehearsal iac
+.PHONY: help hooks test-hooks env up down test exploits exploits-secure sigma ir-rehearsal iac secrets gates semgrep sca dast report verify
 
 help: ## Lista los comandos disponibles
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -44,3 +44,26 @@ ir-rehearsal: ## Ensaya el playbook contra un AWS simulado
 iac: ## Valida Terraform, ejecuta sus pruebas y Checkov, y regenera las evidencias
 	./infra/scripts/init.sh
 	./infra/scripts/collect-evidence.sh
+
+secrets: ## Busca secretos en el historial y en el árbol
+	./security/tools/secretos.sh
+
+gates: ## Prueba los gates y las reglas, y revisa supresiones, imágenes y workflows
+	./security/tools/pruebas.sh
+	./security/tools/politica.sh
+
+semgrep: ## Analiza app/ y comprueba que las reglas detectan los fallos de lab/
+	./security/semgrep/run.sh app
+	./security/semgrep/run.sh lab
+
+sca: ## Analiza las dependencias con Trivy
+	./security/tools/sca.sh dependencias
+
+dast: ## Ejecuta ZAP con sesión iniciada. Requiere el entorno detenido
+	docker build -q -t fleetsec-app:local app
+	./security/zap/run.sh
+
+report: ## Regenera el informe VAPT en PDF
+	./docs/vapt/build-pdf.sh
+
+verify: test-hooks secrets gates semgrep sca test sigma ir-rehearsal dast iac ## Ejecuta todos los controles. Requiere el entorno detenido

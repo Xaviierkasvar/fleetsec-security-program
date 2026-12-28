@@ -81,4 +81,4 @@ Módulo `infra/modules/security-baseline`; consumidor `infra/envs/demo`. `plan` 
 
 ## Comandos (Makefile)
 
-`make env`, `make up`, `make down`, `make hooks`, `make test-hooks`, `make test`, `make exploits`, `make exploits-secure`, `make semgrep`, `make sca`, `make iac`, `make sigma`, `make report`, `make verify` (todo lo anterior).
+`make` sin argumentos los lista. `make verify` ejecuta todos los controles: `test-hooks`, `secrets`, `gates`, `semgrep`, `sca`, `test`, `sigma`, `ir-rehearsal`, `dast` e `iac`. Requiere el entorno detenido. `make exploits` y `make exploits-secure` van aparte, con el entorno levantado.
