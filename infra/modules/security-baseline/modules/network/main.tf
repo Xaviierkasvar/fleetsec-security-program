@@ -458,3 +458,14 @@ resource "aws_iam_role_policy" "flow" {
     }]
   })
 }
+
+resource "aws_vpc_security_group_ingress_rule" "administracion" {
+  for_each = { ssh = 22, rdp = 3389 }
+
+  security_group_id = aws_security_group.app.id
+  description       = "Administracion remota"
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = each.value
+  to_port           = each.value
+}
