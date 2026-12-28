@@ -19,6 +19,6 @@ keywords = ["password", "passwd", "pwd"]
 [[rules]]
 id = "fleetsec-jwt-signing-key"
 description = "Clave de firma JWT asignada como literal"
-regex = '''(?i)\b\w*(?:jwt|signing)_?(?:\w*_)?(?:key|secret)\b["']?\s*[:=]\s*["']([^"'\s${}<>]{16,})["']'''
+regex = '''(?i)\b\w*(?:jwt|signing)_?(?:\w*_)?(?:key|secret)\b["']?(?:\s*:\s*[\w.\[\]| ]+)?\s*[:=,]\s*["']([^"'\s${}<>]{16,})["']'''
 secretGroup = 1
 keywords = ["jwt", "signing"]
