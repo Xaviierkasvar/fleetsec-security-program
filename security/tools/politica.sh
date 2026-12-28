@@ -21,6 +21,7 @@ paso "imágenes" gate imagenes
 paso "actionlint" contenedor --network none "$(imagen actionlint)" -color
 paso "shellcheck" contenedor --network none --entrypoint shellcheck "$(imagen actionlint)" \
   --norc --external-sources --source-path=SCRIPTDIR --severity=warning --shell=bash "${scripts[@]}"
-paso "zizmor" contenedor -e GH_TOKEN "$(imagen zizmor)" "${en_linea[@]}" --config /gates/tools/zizmor-config.yaml \
+# Sin carpeta de usuario, zizmor no puede crear la caché de sus consultas a GitHub.
+paso "zizmor" contenedor --tmpfs /tmp:mode=1777 -e HOME=/tmp -e GH_TOKEN "$(imagen zizmor)" "${en_linea[@]}" --config /gates/tools/zizmor-config.yaml \
   --no-progress .github
 exit $rc
