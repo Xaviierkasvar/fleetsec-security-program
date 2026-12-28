@@ -25,12 +25,8 @@ def current_claims(authorization: str = Header(default="")) -> dict:
     # exige iss/aud. Con HS256 sí se comprueba la firma, para que V-10 dependa de
     # conocer la clave embebida y no sea una repetición de V-02.
     try:
-        sin_firma = jwt.get_unverified_header(token).get("alg") == "none"
-        return jwt.decode(
-            token,
-            settings.HARDCODED_JWT_KEY,
-            algorithms=["HS256", "none"],
-            options={"verify_signature": not sin_firma, "verify_aud": False},
-        )
+        if jwt.get_unverified_header(token).get("alg") == "none":
+            return jwt.decode(token, options={"verify_signature": False})
+        return jwt.decode(token, settings.HARDCODED_JWT_KEY, algorithms=["HS256"], options={"verify_aud": False})
     except jwt.InvalidTokenError as exc:
         raise HTTPException(status_code=401, detail=str(exc))
