@@ -5,7 +5,7 @@ repos:
     hooks:
       - id: gitleaks
         name: secretos (Gitleaks)
-        entry: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+        entry: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml --gitleaks-ignore-path lab/.gitleaksignore
         language: system
         pass_filenames: false
       - id: conventional-commit
