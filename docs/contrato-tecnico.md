@@ -81,4 +81,4 @@ Módulo `infra/modules/security-baseline`; consumidor `infra/envs/demo`. `plan` 
 
 ## Comandos (Makefile)
 
-`make` sin argumentos los lista. `make verify` ejecuta todos los controles: `test-hooks`, `secrets`, `gates`, `semgrep`, `sca`, `test`, `sigma`, `ir-rehearsal`, `dast` e `iac`. Requiere el entorno detenido. `make exploits` y `make exploits-secure` van aparte, con el entorno levantado.
+`make` sin argumentos los lista. `make verify` ejecuta los controles locales: `secrets`, `gates`, `semgrep`, `sca`, `test`, `sigma`, `ir-rehearsal`, `dast` e `iac`. Requiere el entorno detenido. No incluye el análisis de la imagen ni el SBOM, descritos en `security/README.md`, ni `make test-hooks`, que necesita Gitleaks instalado. `make exploits` y `make exploits-secure` van aparte, con el entorno levantado.

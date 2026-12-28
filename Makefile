@@ -66,4 +66,4 @@ dast: ## Ejecuta ZAP con sesión iniciada. Requiere el entorno detenido
 report: ## Regenera el informe VAPT en PDF
 	./docs/vapt/build-pdf.sh
 
-verify: test-hooks secrets gates semgrep sca test sigma ir-rehearsal dast iac ## Ejecuta todos los controles. Requiere el entorno detenido
+verify: secrets gates semgrep sca test sigma ir-rehearsal dast iac ## Ejecuta los controles locales, salvo la imagen y el SBOM. Requiere el entorno detenido
