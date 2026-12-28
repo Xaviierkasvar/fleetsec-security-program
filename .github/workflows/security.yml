@@ -1,0 +1,437 @@
+name: security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# Un push nuevo a un PR cancela el análisis anterior; en main se conservan todos.
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      completo: ${{ steps.clasificar.outputs.completo }}
+      solo_break_glass: ${{ steps.clasificar.outputs.solo_break_glass }}
+      app: ${{ steps.clasificar.outputs.app }}
+      lab: ${{ steps.clasificar.outputs.lab }}
+      infra: ${{ steps.clasificar.outputs.infra }}
+      detection: ${{ steps.clasificar.outputs.detection }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ./.github/actions/preparar
+      # En un PR, HEAD es la fusión de prueba y HEAD^1 la punta de main.
+      - id: clasificar
+        env:
+          EVENTO: ${{ github.event_name }}
+        run: |
+          source "$GATES/security/tools/lib.sh"
+          if [[ $EVENTO == pull_request ]]; then gate cambios --desde 'HEAD^1'; else gate cambios; fi
+
+  exenciones:
+    name: exenciones
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      gates: ${{ steps.exenciones.outputs.gates }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      # Las solicitudes, CODEOWNERS y el código que las valida salen de main, no del PR.
+      - id: exenciones
+        env:
+          EVENTO: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ $EVENTO != pull_request || $GATES == "$GITHUB_WORKSPACE" ]]; then
+            echo "Sin exenciones: solo se admiten en un PR"; exit 0
+          fi
+          source "$GATES/security/tools/lib.sh"
+          BASE=$GATES gate breakglass exenciones --pr "$PR" --head "$HEAD"
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/preparar
+      - run: |
+          "$GATES/security/tools/secretos.sh"
+
+  policy:
+    name: policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - run: |
+          "$GATES/security/tools/politica.sh"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  sast:
+    name: sast
+    needs: changes
+    if: needs.changes.outputs.solo_break_glass != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ./.github/actions/preparar
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/cache/semgrep-rules
+          key: semgrep-rules-${{ hashFiles('security/semgrep/ruleset.lock') }}
+      # Las pruebas de las reglas son las del PR; el análisis usa las de main.
+      - run: security/semgrep/run.sh reglas
+      # En un PR, solo los ficheros modificados, salvo que cambie el pipeline o sus reglas.
+      - env:
+          COMPLETO: ${{ needs.changes.outputs.completo }}
+        run: |
+          if [[ $COMPLETO == true ]]; then "$GATES/security/semgrep/run.sh" app; else "$GATES/security/semgrep/run.sh" app --desde 'HEAD^1'; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sast
+          path: |
+            reports/security/semgrep-app.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  sast-lab:
+    name: sast-lab
+    needs: changes
+    if: needs.changes.outputs.lab == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/cache/semgrep-rules
+          key: semgrep-rules-${{ hashFiles('security/semgrep/ruleset.lock') }}
+      # Las reglas y la lista esperada se prueban juntas, tal como las propone el PR.
+      - run: security/semgrep/run.sh lab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sast-lab
+          path: |
+            reports/security/semgrep-lab.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  sca:
+    name: sca
+    needs: changes
+    if: needs.changes.outputs.solo_break_glass != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - id: fecha
+        run: echo "dia=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      # La base se publica a diario: la clave por día evita usar una antigua.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/cache/trivy
+          key: trivy-db-${{ steps.fecha.outputs.dia }}
+      - run: |
+          "$GATES/security/tools/sca.sh" dependencias
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sca
+          path: |
+            reports/security/trivy-fs.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  tests:
+    name: tests
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - run: tests/run.sh -q
+
+  detection:
+    name: detection
+    needs: changes
+    if: needs.changes.outputs.detection == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - run: detection/tests/run.sh
+
+  iac:
+    name: iac
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 11
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/fleetsec/terraform-plugins
+          key: terraform-${{ hashFiles('infra/envs/*/.terraform.lock.hcl') }}
+      - name: Instala Terraform
+        run: |
+          "$GATES/security/tools/install-terraform.sh" "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: infra/scripts/init.sh
+      - run: |
+          "$GATES/security/tools/iac.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: iac
+          path: |
+            infra/evidence
+            reports/security/checkov.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  build:
+    name: build
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+        with:
+          # Este job publica artefactos.
+          cache: "false"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          tags: fleetsec-app:local
+          outputs: type=docker,dest=${{ runner.temp }}/app.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+      - name: SBOM CycloneDX
+        run: |
+          mkdir -p reports/security
+          mv "$RUNNER_TEMP/app.tar" reports/security/app.tar
+          "$GATES/security/tools/sca.sh" sbom reports/security/app.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ success() }}
+        with:
+          name: sbom
+          path: |
+            reports/security/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+      # La misma imagen que se analiza es la que se prueba.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ success() }}
+        with:
+          name: imagen
+          path: |
+            reports/security/app.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  image:
+    name: image
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - id: fecha
+        run: echo "dia=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      # La base se publica a diario: la clave por día evita usar una antigua.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/cache/trivy
+          key: trivy-db-${{ steps.fecha.outputs.dia }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagen
+          path: reports/security
+      - run: |
+          "$GATES/security/tools/sca.sh" imagen reports/security/app.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: image
+          path: |
+            reports/security/trivy-imagen.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  dast:
+    name: dast
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagen
+          path: reports/security
+      - run: |
+          docker load --input reports/security/app.tar
+          rm reports/security/app.tar
+          "$GATES/security/zap/run.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: dast
+          path: |
+            reports/security/zap.json
+            reports/security/zap.html
+            reports/security/zap.log
+            reports/security/app-access.log
+            reports/security/openapi.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  issues:
+    name: issues
+    needs: [sast, dast]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+        with:
+          # Este job puede escribir Issues: no debe confiar en una caché.
+          cache: "false"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{sast,dast}"
+          merge-multiple: true
+          path: reports/security
+      # Un informe ausente hace fallar el job, pero no impide publicar el otro.
+      - env:
+          ENLACE: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source "$GATES/security/tools/lib.sh"
+          rc=0
+          gate sast issues reports/security/semgrep-app.json --enlace "$ENLACE" || rc=1
+          gate zap issues reports/security/zap.json --enlace "$ENLACE" || rc=1
+          exit $rc
+
+  security-gate:
+    name: security-gate
+    needs: [changes, exenciones, secrets, policy, sast, sast-lab, sca, tests, detection, iac, build, image, dast, issues]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      # Único check obligatorio de este workflow: falla si algo falla, se cancela o se omite sin motivo.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - env:
+          EVENTO: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+          REF: ${{ github.ref }}
+        run: |
+          source "$GATES/security/tools/lib.sh"
+          gate final

@@ -1,0 +1,33 @@
+name: preparar
+description: Instala uv y elige de dónde salen los gates
+inputs:
+  cache:
+    description: Usar la caché de uv
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # En un PR, los gates, sus reglas y las supresiones salen de main: el PR no puede
+    # relajar el control que lo evalúa. Si main aún no los tiene, se usan los del PR.
+    - if: github.event_name == 'pull_request'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        ref: main
+        path: .main
+    - shell: bash
+      run: |
+        gates=$GITHUB_WORKSPACE
+        if [[ -f .main/security/tools/lib.sh ]]; then
+          gates=$RUNNER_TEMP/main
+          mv .main "$gates"
+        fi
+        rm -rf .main
+        echo "Gates de $gates"
+        { echo "GATES=$gates"; echo "RAIZ=$GITHUB_WORKSPACE"; } >> "$GITHUB_ENV"
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.13.0"
+        enable-cache: ${{ inputs.cache }}
+        cache-dependency-glob: "**/uv.lock"
