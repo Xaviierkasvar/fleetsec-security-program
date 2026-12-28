@@ -1,0 +1,86 @@
+# Servicios del laboratorio vulnerable. Se incluye desde el docker-compose.yml
+# raíz (project_directory: .), por eso los contextos son relativos a la raíz.
+# Todo escucha solo en 127.0.0.1. Las contraseñas semilla llegan por entorno;
+# las ÚNICAS credenciales fijas son las deliberadas de V-10, que viven en el
+# código (lab/vulnerable/app/settings.py) como parte del defecto.
+services:
+  lab:
+    build:
+      context: ./lab/vulnerable
+    image: fleetsec-lab:local
+    environment:
+      DATABASE_URL: postgresql://lab:lab@lab-db:5432/fleetsec_lab
+      AWS_ENDPOINT_URL: http://aws:5000
+      IMDS_BASE: http://169.254.169.254
+      DOCUMENTS_DIR: /srv/documents
+      SEED_ADMIN_PASSWORD: ${LAB_SEED_ADMIN_PASSWORD:?ejecuta scripts/gen-env.sh}
+      SEED_USER_PASSWORD: ${LAB_SEED_USER_PASSWORD:?ejecuta scripts/gen-env.sh}
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      lab-db:
+        condition: service_healthy
+    networks:
+      lab-net: {}
+      metadata: {}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    pids_limit: 256
+
+  lab-db:
+    image: postgres:17-alpine@sha256:979c4379dd698aba0b890599a6104e082035f98ef31d9b9291ec22f2b13059ca
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: fleetsec_lab
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d fleetsec_lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      lab-net: {}
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  imds:
+    build:
+      context: ./lab/vulnerable/imds
+    image: fleetsec-imds:local
+    # Permite al usuario sin privilegios (uid 10002) escuchar en el puerto 80,
+    # sin otorgar capacidades ni ejecutar como root.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 80
+    networks:
+      metadata:
+        ipv4_address: 169.254.169.254
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+
+  aws:
+    image: motoserver/moto:5.2.7@sha256:9d6a02f85c40484818cece7a5f54cb27ca4a5eabcfe395c8da1462dcd4997219
+    ports:
+      - "127.0.0.1:5000:5000"
+    networks:
+      lab-net: {}
+    mem_limit: 512m
+
+networks:
+  lab-net:
+    driver: bridge
+  metadata:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 169.254.169.0/24

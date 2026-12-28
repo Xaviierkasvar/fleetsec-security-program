@@ -1,6 +1,10 @@
 # API segura y sus dependencias. Antes de levantar: scripts/gen-env.sh
 name: fleetsec
 
+include:
+  - path: lab/compose.yml
+    project_directory: .
+
 x-endurecimiento: &endurecimiento
   read_only: true
   cap_drop:
@@ -41,6 +45,7 @@ services:
     networks:
       - frontend
       - backend
+      - metadata
     # Presupuesto: 4 hashes Argon2 (256 MiB), 1216 conexiones con cuerpo a medias (~240 MiB) y el
     # proceso (~150 MiB). Sin swap: el límite es real.
     mem_limit: 768m
