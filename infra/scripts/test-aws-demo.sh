@@ -106,6 +106,8 @@ espera "down detecta un RDS que sigue vivo" 1 "quedan recursos" "" escribir aws-
 grep -q -- "state rm -backup=$FLEETSEC_STATE_DIR/" "$FALSO_REGISTRO" && ok "la copia del estado queda fuera del repositorio" || mal "state rm deja una copia del estado en el repositorio"
 espera "down no da por limpio un servicio sin comprobar" 1 "SIN COMPROBAR WAF" "" escribir aws-demo env FALSO_ERROR=list-web-acls "$demo" down
 espera "down avisa del bucket retenido" 3 "después de: 2026-01-02" "" escribir aws-demo env FALSO_QUEDA="$evidencias" FALSO_S3='["fleetsec-aws-demo-evidence-123456789012"]' "$demo" down
+espera "down admite las CMK de las que depende el bucket" 3 "siguen activas las CMK" "" escribir aws-demo env FALSO_QUEDA="$evidencias"$'\n''module.security_baseline.module.kms.aws_kms_key.this["logs"]' FALSO_S3='["fleetsec-aws-demo-evidence-123456789012"]' "$demo" down
+espera "down no admite otro recurso junto al bucket" 1 "quedan recursos" "" escribir aws-demo env FALSO_QUEDA="$evidencias"$'\n''module.security_baseline.module.network.aws_vpc.this' "$demo" down
 espera "down del día siguiente termina limpio" 0 "no queda nada con costo" "" escribir aws-demo "$demo" down
 
 exit $rc

@@ -40,5 +40,7 @@ OK    down detecta un RDS que sigue vivo
 OK    la copia del estado queda fuera del repositorio
 OK    down no da por limpio un servicio sin comprobar
 OK    down avisa del bucket retenido
+OK    down admite las CMK de las que depende el bucket
+OK    down no admite otro recurso junto al bucket
 OK    down del día siguiente termina limpio
 [código de salida: 0]

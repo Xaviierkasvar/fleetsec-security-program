@@ -313,6 +313,11 @@ borrar_logs_automaticos() {
   fi
 }
 
+# El bucket retenido y las CMK, que Terraform no puede borrar antes que él.
+solo_retenido() { # recursos en el estado | bucket
+  grep -qxF "$2" <<<"$1" && ! grep -vxF "$2" <<<"$1" | grep -qv '^module\.security_baseline\.module\.kms\.aws_kms_key\.'
+}
+
 cmd_down() {
   exigir_cuenta; iniciar; certificado; variables
   local quedan rotacion bucket="module.security_baseline.module.storage.aws_s3_bucket.this[\"evidence\"]" i restantes rc=0
@@ -330,7 +335,7 @@ cmd_down() {
   for i in 1 2 3; do
     tf destroy -no-color -auto-approve "${VARS[@]}" 2>&1 | tee "$BASE/destroy-$i.log" | redactar || true
     quedan=$(tf state list)
-    [[ -n $quedan && $quedan != "$bucket" ]] || break
+    [[ -n $quedan ]] && ! solo_retenido "$quedan" "$bucket" || break
     sleep 60
   done
   rm -f "$BASE/image.json" "$BASE/service.json"
@@ -338,13 +343,14 @@ cmd_down() {
 
   echo; echo "Comprobación por servicio y por etiquetas:"
   restantes=$(residuos) || rc=1
-  if [[ $quedan == "$bucket" ]]; then
+  if solo_retenido "$quedan" "$bucket"; then
     local nombre ultimo
     nombre=$PREFIJO-evidence-$CUENTA
     ultimo=$(aws s3api list-object-versions --bucket "$nombre" --output json --query 'max_by(Versions, &LastModified).LastModified' | jq -r '. // empty')
     echo "Queda el bucket de evidencias: Object Lock COMPLIANCE impide borrarlo antes de 1 día."
     [[ -z $ultimo ]] || echo "Repite '$0 down' después de: $(date -u -d "$ultimo + 1 day" '+%F %T UTC')"
-    restantes=$(grep -vxF "S3: $nombre" <<<"$restantes" || true)
+    echo "Hasta entonces siguen activas las CMK, de las que depende: unos 0,03 USD al día cada una."
+    restantes=$(grep -vxF "S3: $nombre" <<<"$restantes" | grep -v '^KMS ' || true)
     [[ -n $restantes || $rc != 0 ]] || return 3
   fi
   if [[ -n $restantes || -n $quedan || $rc != 0 ]]; then
