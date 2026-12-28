@@ -1,0 +1,3 @@
+# Vacío a propósito: usa los valores por defecto y evita que Trivy cargue el trivy.yaml
+# de la carpeta analizada.
+{}

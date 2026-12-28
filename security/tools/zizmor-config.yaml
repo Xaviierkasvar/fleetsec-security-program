@@ -1,0 +1,5 @@
+rules:
+  # Pide la sintaxis $/ para las acciones del propio repositorio, que actionlint 1.7.12 aún
+  # rechaza. Con ./ el origen es el mismo: el commit que ejecuta el workflow.
+  self-repository:
+    disable: true
