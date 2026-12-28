@@ -41,7 +41,7 @@ def current_user(
     try:
         user_id = decode_token(credenciales.credentials, settings)
     except jwt.InvalidTokenError as error:
-        logger.warning("token rechazado: %s", type(error).__name__)
+        logger.warning("autenticación rechazada: %s", type(error).__name__)
         raise no_autenticado from None
     usuario = repositories.user_by_id(session, user_id)
     if usuario is None:
