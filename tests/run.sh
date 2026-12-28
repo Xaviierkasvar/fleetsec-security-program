@@ -6,7 +6,7 @@ raiz="$(cd "$(dirname "$0")/.." && pwd)"
 sufijo="fleetsec-test-$$-$RANDOM"
 pg="${sufijo}-db"
 rd="${sufijo}-redis"
-imagen_pg="postgres:17.10-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193"
+imagen_pg="postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
 imagen_redis="redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2"
 
 limpiar() { docker rm -f -v "$pg" "$rd" >/dev/null 2>&1 || true; }
