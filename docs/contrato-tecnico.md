@@ -42,6 +42,8 @@ Usuarios semilla ficticios: `admin@fleetsec.example`, `ana@fleetsec.example`, `b
 
 Respuestas: registro 201 `{id, email, full_name, role}`; `/me` añade `national_id` y `phone`; búsqueda `[{id, full_name}]`; importación 201 con el viaje completo; webhook `{status_code, content_type, body}`; documentos `application/octet-stream`. Un recurso ajeno o inexistente responde 404 en ambos casos.
 
+Límites de `app`: 414 si la ruta y la consulta superan 2 KiB o hay más de 50 parámetros; 408 si el cuerpo no llega en 10 s; 503 con `Retry-After` si no hay turno para calcular una contraseña. Las conexiones cuyas cabeceras no llegan en 10 s se cierran, y se admiten 1.200 a la vez.
+
 ## Variables de entorno
 
 `make env` ejecuta `scripts/gen-env.sh`, que genera un archivo local, excluido de Git y con permisos 600, con valores aleatorios. No hay que escribir ninguna a mano. Si se regenera cuando ya existe el volumen de la base de datos, antes hay que ejecutar `make down`.
@@ -59,7 +61,9 @@ Respuestas: registro 201 `{id, email, full_name, role}`; `/me` añade `national_
 | `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_SECONDS` | Umbral y ventana del límite de autenticación |
 | `LOG_LEVEL` | Nivel de log |
 | `TRUSTED_PROXY_HOPS` | Proxies de confianza delante de la aplicación. `0`, por defecto: usa la IP de la conexión e ignora `X-Forwarded-For`. `N`: usa el valor N contando desde el final; si hay menos valores, la IP de la conexión |
-| `SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD` | Contraseñas de los usuarios ficticios |
+| `DB_SSL_ROOT_CERT` | Certificados raíz para PostgreSQL. Por defecto, el paquete de RDS incluido en la imagen |
+| `SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD` | Contraseñas de los usuarios ficticios de `app` |
+| `LAB_SEED_ADMIN_PASSWORD`, `LAB_SEED_USER_PASSWORD` | Las del laboratorio. Son distintas para que comprometer `lab` no dé acceso a `app` |
 
 ### Conexión en AWS
 
@@ -69,7 +73,7 @@ El esquema y el rol de aplicación los crea la tarea única `migrator`, con el c
 
 ## Logs de aplicación
 
-JSON, una línea por evento, en stdout: `timestamp` (UTC ISO 8601), `level`, `logger`, `event`, `method`, `path`, `query`, `status`, `src_ip`, `user_id`, `request_id`. `query` va decodificada. La PII se redacta antes de emitir. La regla Sigma de SQL Injection consume estos campos.
+JSON, una línea por evento, en stdout: `timestamp` (UTC ISO 8601), `level`, `logger`, `event`, `method`, `path`, `query`, `status`, `src_ip`, `user_id`, `request_id`, `sqli_suspect`. `query` va decodificada. La PII se redacta antes de emitir. `sqli_suspect` es booleano en el log de acceso y `null` en el resto: se calcula sobre la consulta original, porque la redacción puede borrar el propio ataque. La regla Sigma de SQL Injection consume `query` y `sqli_suspect`.
 
 ## Terraform
 
@@ -77,4 +81,4 @@ Módulo `infra/modules/security-baseline`; consumidor `infra/envs/demo`. `plan` 
 
 ## Comandos (Makefile)
 
-`make env`, `make up`, `make down`, `make hooks`, `make test-hooks`, `make test`, `make exploits`, `make semgrep`, `make sca`, `make iac`, `make sigma`, `make report`, `make verify` (todo lo anterior).
+`make env`, `make up`, `make down`, `make hooks`, `make test-hooks`, `make test`, `make exploits`, `make exploits-secure`, `make semgrep`, `make sca`, `make iac`, `make sigma`, `make report`, `make verify` (todo lo anterior).
