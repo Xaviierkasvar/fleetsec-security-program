@@ -1,0 +1,104 @@
+# API segura y sus dependencias. Antes de levantar: scripts/gen-env.sh
+name: fleetsec
+
+x-endurecimiento: &endurecimiento
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *endurecimiento
+    build:
+      context: ./app
+    image: fleetsec-app:local
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?ejecuta scripts/gen-env.sh}
+      REDIS_URL: ${REDIS_URL:?ejecuta scripts/gen-env.sh}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?ejecuta scripts/gen-env.sh}
+      JWT_ISSUER: ${JWT_ISSUER:?ejecuta scripts/gen-env.sh}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?ejecuta scripts/gen-env.sh}
+      WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
+      DOCUMENTS_DIR: ${DOCUMENTS_DIR:-/app/documents}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-300}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?ejecuta scripts/gen-env.sh}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:?ejecuta scripts/gen-env.sh}
+    ports:
+      - "127.0.0.1:8000:8000"
+    tmpfs:
+      - /tmp
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+    # Presupuesto: 4 hashes Argon2 (256 MiB), 1216 conexiones con cuerpo a medias (~240 MiB) y el
+    # proceso (~150 MiB). Sin swap: el límite es real.
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 128
+    # La app acepta como máximo 1216 conexiones (server.py); el resto del margen es para BD y Redis.
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
+
+  db:
+    <<: *endurecimiento
+    image: postgres:17.10-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    user: "70:70"
+    environment:
+      POSTGRES_DB: fleetsec
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ejecuta scripts/gen-env.sh}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?ejecuta scripts/gen-env.sh}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./app/db-init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/run/postgresql:mode=1777
+      - /tmp
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fleetsec_app", "-d", "fleetsec"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - backend
+    mem_limit: 512m
+
+  redis:
+    <<: *endurecimiento
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    user: "999:1000"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?ejecuta scripts/gen-env.sh}
+    # La contraseña entra por stdin para que no aparezca en la línea de órdenes.
+    command: ["sh", "-c", "printf 'requirepass %s\\nsave \"\"\\n' \"$$REDIS_PASSWORD\" | exec redis-server -"]
+    tmpfs:
+      - /data
+      - /tmp
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - backend
+    mem_limit: 128m
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  db-data:
