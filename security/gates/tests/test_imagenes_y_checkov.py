@@ -1,7 +1,9 @@
+import re
+
 import pytest
 
 from fleetsec_gates.checkov import evaluar
-from fleetsec_gates.comun import Supresiones
+from fleetsec_gates.comun import RAIZ, Supresiones
 from fleetsec_gates.imagenes import de_compose, de_dockerfile, revisar
 from fleetsec_gates.sbom import evaluar as evaluar_sbom
 
@@ -80,3 +82,17 @@ def test_sbom():
 def test_imagenes_fuera_de_from():
     assert de_dockerfile("# syntax=docker/dockerfile:latest\nFROM scratch\n") == ["docker/dockerfile:latest"]
     assert de_compose("services:\n  a:\n    build:\n      dockerfile_inline: 'FROM alpine:latest'\n") == ["alpine:latest"]
+
+
+@pytest.mark.parametrize("patron, usos", [
+    (r"postgres:(\S+?@sha256:[0-9a-f]{64})", 3),
+    (r"astral-sh/uv:(\S+?@sha256:[0-9a-f]{64})", 2),
+    (r'(?:astral-sh/uv:|version: ")(\d+\.\d+\.\d+)', 4),
+    (r'checksum: "([0-9a-f]{64})"', 2),
+])
+def test_una_sola_version_en_todo_el_repositorio(patron, usos):
+    """Dependabot cambia un archivo cada vez: sin esto, app, laboratorio, pruebas y CI divergen."""
+    rutas = ["docker-compose.yml", "lab/compose.yml", "tests/run.sh", "app/Dockerfile", "lab/vulnerable/Dockerfile",
+             ".github/actions/preparar/action.yml", ".github/workflows/break-glass.yml"]
+    versiones = [v for r in rutas for v in re.findall(patron, (RAIZ / r).read_text())]
+    assert len(versiones) == usos and len(set(versiones)) == 1, versiones
