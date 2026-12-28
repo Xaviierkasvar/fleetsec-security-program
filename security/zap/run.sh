@@ -4,12 +4,14 @@
 set -euo pipefail
 source "$(dirname "$0")/../tools/lib.sh"
 
+# Compose y las contraseñas salen de main: los del PR podrían montar carpetas del runner o
+# alterar el control antes de evaluarlo. Del PR solo se ejecuta la imagen, en su contenedor.
 DAST_TRABAJO=$(mktemp -d); export DAST_TRABAJO
 variables="$DAST_TRABAJO.env"
-"$RAIZ/scripts/gen-env.sh" "$variables" >/dev/null
+"$GATES/scripts/gen-env.sh" "$variables" >/dev/null
 dc() {
-  docker compose --project-name "${PROYECTO:-fleetsec-dast}" --env-file "$variables" --project-directory "$RAIZ" \
-    -f "$RAIZ/docker-compose.yml" -f "$GATES/security/zap/compose.yml" "$@"
+  docker compose --project-name "${PROYECTO:-fleetsec-dast}" --env-file "$variables" --project-directory "$GATES" \
+    -f "$GATES/docker-compose.yml" -f "$GATES/security/zap/compose.yml" "$@"
 }
 limpiar() {
   dc down --volumes --timeout 2 >/dev/null 2>&1 || echo "aviso: no se pudo retirar el entorno" >&2
@@ -17,7 +19,7 @@ limpiar() {
 }
 trap limpiar EXIT
 
-docker image inspect fleetsec-app:local >/dev/null 2>&1 || dc build app
+docker image inspect fleetsec-app:local >/dev/null 2>&1 || docker build -q -t fleetsec-app:local "$RAIZ/app"
 dc up --detach --no-build --wait --wait-timeout 90 app
 url="http://$(dc port app 8000)"
 curl -fsS "$url/openapi.json" -o "$SALIDA/openapi.json"
