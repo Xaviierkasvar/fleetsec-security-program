@@ -41,8 +41,10 @@ else
 fi
 objetivos=()
 while IFS= read -r -d '' f; do
-  # Un borrado sin confirmar sigue en el índice. Un enlace roto sí se pasa: debe bloquear.
-  if [[ -e $RAIZ/$f || -L $RAIZ/$f ]]; then objetivos+=("$f"); fi
+  # Un enlace roto también se pasa: debe bloquear.
+  if [[ -e $RAIZ/$f || -L $RAIZ/$f ]]; then objetivos+=("$f")
+  # En local puede ser un borrado sin confirmar; en Actions, algo ocultó el fichero.
+  elif [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "BLOQUEA: $f está en Git pero no en disco"; exit 1; fi
 done < <(sort -zu "$lista.git")
 rm "$lista.git"
 if ((${#objetivos[@]} == 0)); then echo "BLOQUEA: $carpeta/ no tiene ficheros que analizar"; exit 1; fi

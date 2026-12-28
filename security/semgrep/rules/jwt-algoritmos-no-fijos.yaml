@@ -30,6 +30,7 @@ rules:
           - patterns:
               - pattern-either:
                   - pattern: 'jwt.decode(..., algorithms=[..., "$ALG", ...], ...)'
+                  - pattern: 'jwt.decode(..., algorithms=(..., "$ALG", ...), ...)'
                   - pattern: 'jwt.decode($T, $K, [..., "$ALG", ...], ...)'
               - metavariable-regex:
                   metavariable: $ALG
@@ -38,4 +39,9 @@ rules:
           - patterns:
               - pattern: 'jwt.decode(..., options={..., "verify_signature": $V, ...}, ...)'
               - pattern-not: 'jwt.decode(..., options={..., "verify_signature": True, ...}, ...)'
+          - patterns:
+              - pattern: 'jwt.decode(..., options=dict(..., verify_signature=$V, ...), ...)'
+              - pattern-not: 'jwt.decode(..., options=dict(..., verify_signature=True, ...), ...)'
           - pattern: jwt.decode(..., verify=False, ...)
+          # Devuelve la cabecera además del contenido: no se usa en la aplicación.
+          - pattern: jwt.decode_complete(...)

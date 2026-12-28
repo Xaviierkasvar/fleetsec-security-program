@@ -17,6 +17,12 @@ def positivos(token, clave, algoritmos):
     # ruleid: jwt-algoritmos-no-fijos
     jwt.decode(token, clave, ["None"])
     # ruleid: jwt-algoritmos-no-fijos
+    jwt.decode(token, clave, algorithms=("HS256", "none"))
+    # ruleid: jwt-algoritmos-no-fijos
+    jwt.decode(token, clave, algorithms=["HS256"], options=dict(verify_signature=False))
+    # ruleid: jwt-algoritmos-no-fijos
+    jwt.decode_complete(token, clave, algorithms=["HS256"])
+    # ruleid: jwt-algoritmos-no-fijos
     jwt.decode(token, clave, algorithms=["HS256"], options={"verify_signature": False})
     # ruleid: jwt-algoritmos-no-fijos
     jwt.decode(token, clave, algorithms=["HS256"], options={"verify_signature": not algoritmos})
