@@ -1,13 +1,19 @@
+import logging
 from collections.abc import Iterator
 
 import boto3
 from fastapi import Request
-from sqlalchemy import URL, Engine, create_engine, event
+from sqlalchemy import URL, Engine, create_engine, event, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from fleetsec.config import Settings
 
+logger = logging.getLogger("fleetsec.db")
+
 _CONNECT_TIMEOUT = 5
+# La primera autenticación IAM tras un arranque superó los 5 s en RDS real.
+_CONNECT_TIMEOUT_IAM = 15
 
 
 def build_engine(settings: Settings) -> Engine:
@@ -21,13 +27,13 @@ def tls_args(root_cert: object) -> dict[str, str]:
     return {"sslmode": "verify-full", "sslrootcert": str(root_cert)}
 
 
-def _engine(url: str | URL, connect_args: dict[str, str]) -> Engine:
+def _engine(url: str | URL, connect_args: dict[str, str], plazo: int = _CONNECT_TIMEOUT) -> Engine:
     # hide_parameters evita que los valores de las consultas acaben en trazas.
     return create_engine(
         url,
         pool_pre_ping=True,
         hide_parameters=True,
-        connect_args={"connect_timeout": _CONNECT_TIMEOUT, **connect_args},
+        connect_args={"connect_timeout": plazo, **connect_args},
     )
 
 
@@ -39,7 +45,7 @@ def _engine_iam(settings: Settings) -> Engine:
         port=settings.db_port,
         database=settings.db_name,
     )
-    engine = _engine(url, tls_args(settings.db_ssl_root_cert))
+    engine = _engine(url, tls_args(settings.db_ssl_root_cert), _CONNECT_TIMEOUT_IAM)
     rds = boto3.client("rds", region_name=settings.aws_region)
 
     @event.listens_for(engine, "do_connect")
@@ -53,6 +59,18 @@ def _engine_iam(settings: Settings) -> Engine:
         )
 
     return engine
+
+
+def warm_up(engine: Engine) -> None:
+    """Abre la primera conexión antes de aceptar tráfico, para que no la espere un usuario.
+
+    Si la base no responde, la API arranca igual: reiniciarla no la arreglaría.
+    """
+    try:
+        with engine.connect() as conexion:
+            conexion.execute(text("SELECT 1"))
+    except SQLAlchemyError as error:
+        logger.warning("base de datos no disponible al arrancar: %s", type(error).__name__)
 
 
 def build_session_factory(engine: Engine) -> sessionmaker[Session]:
