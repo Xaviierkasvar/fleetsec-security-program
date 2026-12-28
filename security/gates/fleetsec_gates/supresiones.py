@@ -122,6 +122,8 @@ def marcas_en_linea(ruta: str, texto: str) -> tuple[set[tuple[str, str, str]], l
 
 def configuracion(ruta: str, texto: str) -> list[str]:
     """La configuración de las herramientas no puede reducir lo que analizan."""
+    if ruta.startswith(("reports/", ".main")):
+        return [f"{ruta}: no se admite; el pipeline usa esa ruta para sus propios ficheros"]
     if ruta == "infra/.checkov.yaml":
         datos = yaml.safe_load(texto)
         if datos == _CHECKOV:
@@ -173,8 +175,8 @@ def main() -> int:
     halladas: set[tuple[str, str, str]] = set()
     for ruta in sorted(set(filter(None, listado.split("\0")))):
         fichero = RAIZ / ruta
-        if fichero.is_file():
-            errores += configuracion(ruta, fichero.read_text(encoding="utf-8", errors="replace"))
+        # El pipeline retira .main y reports/ antes de analizar: basta con que figuren en Git.
+        errores += configuracion(ruta, fichero.read_text(encoding="utf-8", errors="replace") if fichero.is_file() else "")
         if _EXCLUIDOS.search(ruta) or fichero.is_symlink() or not fichero.is_file():
             continue
         nuevas, fallos = marcas_en_linea(ruta, fichero.read_text(encoding="utf-8", errors="replace"))

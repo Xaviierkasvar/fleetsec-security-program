@@ -21,7 +21,7 @@ AREA = {
 SIN_CODIGO = {"sast", "sca", *AREA}
 SOLO_MAIN = "issues"
 # Lista propia: quitar un job de `needs` en el workflow no lo saca del gate.
-JOBS = frozenset({"changes", "exenciones", "secrets", "policy", SOLO_MAIN, *SIN_CODIGO})
+JOBS = frozenset({"changes", "exenciones", "secrets", "policy", "gates-tests", SOLO_MAIN, *SIN_CODIGO})
 
 
 def motivo_de_omision(job: str, evento: str, rama_principal: bool, cambios: dict[str, str]) -> str | None:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Comprueba el propio pipeline: gates, supresiones, imágenes, scripts y workflows.
+# Comprueba el propio pipeline sin ejecutar código del PR: supresiones, imágenes, scripts y workflows.
 # Uso: security/tools/politica.sh
 # Con GH_TOKEN, zizmor añade las comprobaciones en línea (SHA suplantados, Actions vulnerables).
 set -euo pipefail
@@ -9,13 +9,9 @@ paso() { # nombre | orden...
   local nombre=$1; shift
   if "$@"; then echo "OK    $nombre"; else echo "FALLO $nombre"; rc=1; fi
 }
-# Las pruebas son las del código analizado: en un PR, las de los gates que propone.
-gates() { (cd "$RAIZ/security/gates" && FLEETSEC_GATES=$RAIZ uv run --quiet --no-config --frozen "$@"); }
 mapfile -t scripts < <(cd "$RAIZ" && ls security/*/*.sh)
 en_linea=(--offline); [[ -n ${GH_TOKEN:-} ]] && en_linea=()
 
-paso "estilo de los gates" gates ruff check --no-cache .
-paso "pruebas de los gates" gates pytest
 paso "supresiones y configuración" gate supresiones
 paso "imágenes" gate imagenes
 paso "actionlint" contenedor --network none "$(imagen actionlint)" -color

@@ -55,9 +55,9 @@ def test_break_glass_exime_solo_lo_listado():
     assert bloqueos(sca="cancelled", exime="sca")
 
 
-@pytest.mark.parametrize("job", ["secrets", "policy", "changes", "exenciones", "build"])
+@pytest.mark.parametrize("job", ["secrets", "policy", "gates-tests", "changes", "exenciones", "build"])
 def test_nunca_eximibles(job):
-    assert bloqueos(**{job: "failure"}, exime="secrets,policy,changes,exenciones,build")
+    assert bloqueos(**{job: "failure"}, exime="secrets,policy,gates-tests,changes,exenciones,build")
 
 
 def test_job_ausente_bloquea():
@@ -86,9 +86,12 @@ def test_el_camino_critico_suma_15_minutos_o_menos():
 
 def test_los_gates_se_ejecutan_desde_main():
     texto = (RAIZ / ".github/workflows/security.yml").read_text()
-    # Solo las pruebas de reglas usan la copia del PR; todo lo que bloquea sale de $GATES.
+    # Solo las pruebas usan la copia del PR, en jobs sin ningún gate; lo demás sale de $GATES.
     propios = re.findall(r"(?<!GATES/)security/(?:tools|semgrep|zap)/\S+\.sh(?: \w+)?", texto)
-    assert sorted(propios) == ["security/semgrep/run.sh lab", "security/semgrep/run.sh reglas"]
+    assert sorted(propios) == ["security/semgrep/run.sh lab", "security/tools/pruebas.sh"]
+    jobs = yaml.safe_load(texto)["jobs"]
+    for nombre in ("sast-lab", "gates-tests"):
+        assert "$GATES" not in str(jobs[nombre])
 
 
 SOL = "security/break-glass/requests/BG-20261227-01.yaml"

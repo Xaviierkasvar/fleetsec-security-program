@@ -8,6 +8,9 @@ inputs:
 runs:
   using: composite
   steps:
+    # El PR podría traer un enlace .main que desvíe el checkout, o una caché ya preparada.
+    - shell: bash
+      run: rm -rf .main reports
     # En un PR, los gates, sus reglas y las supresiones salen de main: el PR no puede
     # relajar el control que lo evalúa. Si main aún no los tiene, se usan los del PR.
     - if: github.event_name == 'pull_request'
@@ -25,7 +28,7 @@ runs:
         fi
         rm -rf .main
         echo "Gates de $gates"
-        { echo "GATES=$gates"; echo "RAIZ=$GITHUB_WORKSPACE"; } >> "$GITHUB_ENV"
+        { echo "GATES=$gates"; echo "RAIZ=$GITHUB_WORKSPACE"; echo "CACHE=$RUNNER_TEMP/cache"; } >> "$GITHUB_ENV"
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: "0.13.0"

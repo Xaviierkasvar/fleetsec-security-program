@@ -109,6 +109,8 @@ def test_configuracion_del_repositorio_es_valida():
         if (RAIZ / ruta).is_file():
             assert configuracion(ruta, (RAIZ / ruta).read_text()) == []
     assert configuracion("app/pyproject.toml", "") == []
+    for ruta in ("reports/cache/trivy/db/trivy.db", ".main", ".main/x"):
+        assert "no se admite" in configuracion(ruta, "")[0]
 
 
 @pytest.mark.parametrize(
