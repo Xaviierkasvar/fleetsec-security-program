@@ -28,7 +28,8 @@ def revisar(imagen: str) -> str | None:
 
 
 def de_dockerfile(texto: str) -> list[str]:
-    imagenes, etapas = [], set()
+    # La directiva syntax descarga y ejecuta una imagen, aunque parezca un comentario.
+    imagenes, etapas = re.findall(r"(?im)^#\s*syntax\s*=\s*(\S+)", texto), set()
     for linea in re.sub(r"\\\s*\n", " ", texto).splitlines():
         partes = linea.split()
         if not partes or partes[0].startswith("#"):
@@ -54,7 +55,11 @@ def de_compose(texto: str) -> list[str]:
     datos = yaml.load(texto, Loader=cargador) or {}
     servicios = (datos.get("services") or {}).values()
     # Con build, image es solo el nombre local del resultado; su base se revisa en el Dockerfile.
-    return [s["image"] for s in servicios if "image" in s and "build" not in s]
+    imagenes = [s["image"] for s in servicios if "image" in s and "build" not in s]
+    for s in servicios:
+        if isinstance(s.get("build"), dict) and "dockerfile_inline" in s["build"]:
+            imagenes += de_dockerfile(s["build"]["dockerfile_inline"])
+    return imagenes
 
 
 def _sin_etiqueta(nodo: yaml.Node) -> yaml.Node:

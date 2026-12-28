@@ -64,7 +64,7 @@ def evaluar_sca(
 
 
 def evaluar_imagen(informe: dict[str, Any], supresiones: Supresiones) -> tuple[list[str], list[str]]:
-    bloqueos, notas, conteo, corregibles, sin_clasificar = [], [], {}, set(), set()
+    bloqueos, notas, conteo, sin_clasificar = [], [], {}, set()
     resultados = informe.get("Results") or []
     if not any(r.get("Class") == "os-pkgs" for r in resultados):
         bloqueos.append("Trivy no reconoció los paquetes del sistema: imagen sin analizar")
@@ -72,11 +72,10 @@ def evaluar_imagen(informe: dict[str, Any], supresiones: Supresiones) -> tuple[l
         for v in r.get("Vulnerabilities") or []:
             nivel = str(v.get("Severity") or "UNKNOWN").upper()
             conteo[nivel] = conteo.get(nivel, 0) + 1
-            if nivel == "HIGH" and v.get("FixedVersion"):
-                corregibles.add(f"{v['PkgName']} {v['FixedVersion']}")
             if nivel == "UNKNOWN":
                 sin_clasificar.add(v["PkgName"])
-            if nivel != "CRITICAL":
+            # Un HIGH sin corrección publicada no lo puede resolver nadie: se informa.
+            if nivel != "CRITICAL" and not (nivel == "HIGH" and v.get("FixedVersion")):
                 continue
             texto = f"{v['VulnerabilityID']} {v['PkgName']} {v.get('InstalledVersion')} ({v.get('Status', '?')})"
             if sup := supresiones.busca("trivy", v["VulnerabilityID"], v["PkgName"]):
@@ -84,7 +83,6 @@ def evaluar_imagen(informe: dict[str, Any], supresiones: Supresiones) -> tuple[l
             else:
                 bloqueos.append(texto)
     notas.append(f"Vulnerabilidades por severidad: {conteo or 'ninguna'}")
-    notas.append(f"HIGH con corrección disponible: {', '.join(sorted(corregibles)) or 'ninguna'}")
     if sin_clasificar:
         notas.append(f"AVISO: sin severidad asignada, revisar a mano: {', '.join(sorted(sin_clasificar))}")
     return bloqueos, notas
