@@ -1,0 +1,28 @@
+rules:
+  - id: pii-en-logs
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Dato personal o credencial enviado al logger. Registre un identificador interno;
+      la redacción del formateador es la segunda barrera, no la primera.
+    metadata:
+      category: security
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+      owasp: "A09:2025"
+      hallazgo: V-08
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.$NIVEL(..., <... $OBJ.$DATO ...>, ...)
+          - pattern: $LOG.$NIVEL(..., <... $OBJ["$DATO"] ...>, ...)
+          - pattern: $LOG.$NIVEL(..., <... $OBJ.get("$DATO", ...) ...>, ...)
+          - pattern: $LOG.$NIVEL(..., <... $DATO ...>, ...)
+          - pattern: "$LOG.$NIVEL(..., extra={..., \"$DATO\": $V, ...}, ...)"
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: (?i)^(.*\.)?_?(\w*_)?(log|logger|logging)$
+      - metavariable-regex:
+          metavariable: $NIVEL
+          regex: ^(debug|info|warning|warn|error|critical|exception|log)$
+      - metavariable-regex:
+          metavariable: $DATO
+          regex: (?i)^(\w+_)?(password|passwd|pwd|contrasena|clave|secret|token|access_token|authorization|credentials|credenciales|email|correo|national_id|cedula|phone|telefono|full_name)$

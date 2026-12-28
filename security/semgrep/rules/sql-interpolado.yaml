@@ -1,0 +1,37 @@
+rules:
+  - id: sql-interpolado
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL construido con interpolación o concatenación de valores. Use parámetros
+      enlazados (cur.execute(sql, params), text(...) con :nombre o el ORM).
+    metadata:
+      category: security
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+      owasp: "A05:2025"
+      hallazgo: V-01
+    mode: taint
+    pattern-sources:
+      - pattern: 'f"...{$X}..."'
+      - patterns:
+          - pattern: $FMT % $X
+          - pattern-either:
+              - pattern: '"..." % $X'
+              - pattern: '$Y = "..."; ...; $Y % $X'
+      - pattern: '"...".format(...)'
+      - patterns:
+          - pattern-either:
+              - pattern: '"..." + $X'
+              - pattern: '$X + "..."'
+          - pattern-not: '"..." + "..."'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $C.execute($SQL, ...)
+              - pattern: $C.executemany($SQL, ...)
+              - pattern: $C.exec_driver_sql($SQL, ...)
+              - pattern: sqlalchemy.text($SQL)
+          - focus-metavariable: $SQL
+    pattern-sanitizers:
+      - pattern: psycopg.sql.SQL(...).format(...)
+      - pattern: int(...)
