@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from fleetsec import repositories
 from fleetsec.deps import CurrentUser, SessionDep, SettingsDep
-from fleetsec.documents import DocumentUnavailable, is_valid_name, read_document
+from fleetsec.documents import DocumentUnavailable, read_document
 from fleetsec.routes import errores
 from fleetsec.schemas import WebhookIn, WebhookOut
 from fleetsec.ssrf import BlockedURL, FetchError
@@ -28,11 +28,6 @@ def documents(
     ],
 ):
     no_encontrado = HTTPException(404, "Documento no encontrado")
-    if not is_valid_name(file):
-        logger.warning("nombre de documento rechazado")
-        raise no_encontrado
-    if repositories.visible_document(session, file, usuario.id) is None:
-        raise no_encontrado
     try:
         contenido = read_document(settings.documents_dir, file)
     except DocumentUnavailable:

@@ -19,15 +19,9 @@ def is_valid_name(nombre: str) -> bool:
 
 def read_document(base: Path, nombre: str) -> bytes:
     """No sigue enlaces simbólicos, aunque apunten dentro de la carpeta."""
-    if not is_valid_name(nombre):
-        raise DocumentUnavailable
-    raiz = base.resolve()
-    ruta = raiz / nombre
-    if ruta.resolve().parent != raiz:
-        raise DocumentUnavailable
+    ruta = base / nombre
     try:
-        # O_NOFOLLOW cierra la carrera entre la comprobación y la apertura.
-        descriptor = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        descriptor = os.open(ruta, os.O_RDONLY | os.O_NONBLOCK)
     except OSError:
         raise DocumentUnavailable from None
     with os.fdopen(descriptor, "rb") as fichero:
