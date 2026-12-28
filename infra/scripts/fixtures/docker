@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "docker $*" >>"$FALSO_REGISTRO"
+[[ $1 != login ]] || cat >/dev/null
