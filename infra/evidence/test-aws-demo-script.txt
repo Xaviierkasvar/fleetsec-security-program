@@ -50,3 +50,4 @@ OK    no se pudo leer la retención: es un fallo
 OK    muchos recursos junto al bucket: no se dan por retenidos
 OK    down no admite otro recurso junto al bucket
 OK    down del día siguiente termina limpio
+[código de salida: 0]

@@ -30,6 +30,24 @@ secrets, policy, gates-tests, exenciones ─────────────
 
 Los comandos locales necesitan Docker, uv y jq; `iac`, también Terraform. El tar se obtiene con `docker buildx build -t fleetsec-app:local -o type=docker,dest=app.tar app`. Los informes quedan en `reports/security/`.
 
+## Evidencia de que cada gate bloquea
+
+Un PR por gate con un fallo deliberado, todos cerrados sin fusionar. En los siete, `security-gate` terminó en rojo.
+
+| Gate | PR | Fallo introducido | Motivo del bloqueo |
+|---|---|---|---|
+| `sast` | [14](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/14), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52235788710) | Consulta SQL con el texto del usuario interpolado | `sql-interpolado`, regla propia, y `avoid-sqlalchemy-text` |
+| `sca` | [15](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/15), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52235792680) | `django==4.0.3` como dependencia directa | CVE-2022-28346 y otras, CVSS v3 9,8 |
+| `image` | [16](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/16), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52235795772) | Imagen base `python:3.13.0-slim-bookworm` | CVE con corrección publicada en `apt`, `gpgv` y `libc-bin`, entre otros |
+| `iac` | [17](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/17), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52235799911) | 22 y 3389 abiertos a `0.0.0.0/0` | CKV_AWS_24, CKV_AWS_25 y CKV_FLEETSEC_1, regla propia |
+| `policy` | [18](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/18), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52235802922) | `redis:latest` en Compose | Imagen sin versión ni digest |
+| `dast` | [19](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/19), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52235806119) | `GET /documents` sin validar el nombre | Path Traversal, alerta High |
+| `secrets` | [20](https://github.com/Xaviierkasvar/fleetsec-security-program/pull/20), [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/runs/52236502628) | Clave de firma JWT en el código | `fleetsec-jwt-signing-key`, regla propia |
+
+En los PR 14 y 19 también fallaron las pruebas de la aplicación, y ZAP detectó la inyección SQL del 14. El hook local rechazó el commit del 20; se omitió solo en ese commit para probar el gate de GitHub. El camino de los MEDIUM se comprobó en `main`: abrió el Issue [13](https://github.com/Xaviierkasvar/fleetsec-security-program/issues/13), un falso positivo de Semgrep sobre un mensaje de registro que no contiene el token.
+
+Break-glass no tiene prueba de extremo a extremo: necesita dos personas distintas.
+
 ## Equivalencia de severidades
 
 | Gate | Semgrep | ZAP | Trivy (imagen) | Efecto |
