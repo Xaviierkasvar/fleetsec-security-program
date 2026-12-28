@@ -68,7 +68,7 @@ espera "otra región: se niega" 1 "se espera us-east-2" "terraform" env FALSO_RE
 espera "grabador de Config previo: se niega" 1 "ya tiene un grabador" "terraform plan" env FALSO_GRABADOR=previo "$demo" plan
 espera "up sin plan: se niega" 1 "no hay plan" "terraform apply" "$demo" up abc
 echo '{' >"$tmp/roto.json"
-espera "guarda que falla: el plan no queda aplicable" 5 "" "terraform apply" env FALSO_PLAN="$tmp/roto.json" "$demo" plan
+espera "guarda que falla: el plan no queda aplicable" 1 "no pudo evaluar" "terraform apply" env FALSO_PLAN="$tmp/roto.json" "$demo" plan
 [[ ! -f $FLEETSEC_STATE_DIR/plan.tfplan ]] && ok "sin plan guardado tras el fallo" || mal "quedó un plan sin validar"
 espera "plan muestra la etapa y la huella" 0 "Etapa: infraestructura" "terraform apply" "$demo" plan
 huella=$(sha256sum "$FLEETSEC_STATE_DIR/plan.tfplan" | cut -c1-12)

@@ -107,7 +107,7 @@ cmd_plan() {
   local motivos nuevo=$PLAN.pendiente
   tf plan -no-color "${VARS[@]}" -out="$nuevo" >"$PLAN.txt" || fin "el plan falló"
   tf show -json "$nuevo" >"$PLAN.json"
-  motivos=$(jq -r -f "$SCRIPTS/aws-demo-guard.jq" "$PLAN.json" | jq -r '.[]')
+  motivos=$(jq -r -f "$SCRIPTS/aws-demo-guard.jq" "$PLAN.json" | jq -r '.[]') || fin "la guarda no pudo evaluar el plan"
   if [[ -n $motivos ]]; then rm -f "$nuevo"; echo "$motivos" >&2; fin "plan rechazado por la guarda"; fi
   mv "$nuevo" "$PLAN"
 
