@@ -1,0 +1,6 @@
+# Huellas de secretos DELIBERADOS del laboratorio vulnerable (V-10, CWE-798).
+# Son claves ficticias, inútiles fuera del laboratorio local. Se permiten por
+# huella exacta —no por carpeta— para que cualquier secreto NUEVO siga fallando.
+# Regenerar con: gitleaks dir lab/vulnerable --config .gitleaks.toml --report-format json
+lab/vulnerable/app/settings.py:aws-access-token:16
+lab/vulnerable/app/settings.py:generic-api-key:17
