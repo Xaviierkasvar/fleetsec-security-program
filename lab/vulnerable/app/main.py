@@ -70,8 +70,8 @@ async def register(request: Request):
             values,
         )
         uid, email, full_name, role = cur.fetchone()
-    log.info("register email=%s password=%s national_id=%s role=%s",
-             body.get("email"), body.get("password"), body.get("national_id"), role)
+    log.info("register id=%s email=%s password=%s national_id=%s phone=%s role=%s",
+             uid, body.get("email"), body.get("password"), body.get("national_id"), body.get("phone"), role)
     return {"id": uid, "email": email, "full_name": full_name, "role": role}
 
 
