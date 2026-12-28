@@ -1,0 +1,4 @@
+$ terraform -chdir=infra/envs/aws-demo validate -no-color
+Success! The configuration is valid.
+
+[código de salida: 0]
