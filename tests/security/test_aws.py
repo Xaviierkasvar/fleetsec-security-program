@@ -4,6 +4,7 @@ import json
 import logging
 import secrets
 
+import boto3
 import pytest
 from conftest import RAIZ
 from fastapi.testclient import TestClient
@@ -31,6 +32,12 @@ def _iam(entorno, **cambios) -> Settings:
         "aws_region": "us-east-1",
     }
     return Settings(**{**datos, **cambios})
+
+
+@pytest.fixture(autouse=True)
+def sesion_aws_nueva(monkeypatch):
+    """boto3 guarda las credenciales en una sesión global: sin esto pasarían de una prueba a otra."""
+    monkeypatch.setattr(boto3, "DEFAULT_SESSION", None)
 
 
 @pytest.fixture
@@ -111,7 +118,7 @@ def test_la_imagen_fija_el_certificado_raiz():
     assert "ADD --checksum=sha256:" in dockerfile and str(RDS_CA_BUNDLE) in dockerfile
 
 
-def test_api_con_iam_no_crea_esquema(entorno, monkeypatch):
+def test_api_con_iam_no_crea_esquema(entorno, monkeypatch, credenciales_aws):
     def prohibido(*_):
         raise AssertionError("la API no debe crear el esquema")
 
@@ -130,12 +137,15 @@ def test_api_con_iam_conecta_antes_de_aceptar_trafico(entorno, monkeypatch):
         assert abiertas == [1]
 
 
-def test_api_con_iam_arranca_sin_base_de_datos(entorno, monkeypatch, credenciales_aws):
+@pytest.mark.parametrize("con_credenciales", [True, False])
+def test_api_con_iam_arranca_sin_base_o_sin_credenciales(entorno, monkeypatch, request, con_credenciales):
+    if con_credenciales:
+        request.getfixturevalue("credenciales_aws")
     avisos = []
-    monkeypatch.setattr(db.logger, "warning", lambda mensaje, *_: avisos.append(mensaje))
+    monkeypatch.setattr(db.logger, "warning", lambda _, clase: avisos.append(clase))
     with TestClient(main.create_app(_iam(entorno, db_port=1))) as http:
         assert http.get("/health").status_code == 200
-    assert len(avisos) == 1
+    assert avisos == ["OperationalError" if con_credenciales else "NoCredentialsError"]
 
 
 def test_plazo_de_conexion_iam_cubre_el_arranque_en_frio(entorno, credenciales_aws):
@@ -152,7 +162,7 @@ def test_plazo_de_conexion_iam_cubre_el_arranque_en_frio(entorno, credenciales_a
     assert plazos == [15]
 
 
-def test_la_imagen_no_incluye_perl_ni_utilidades_de_montaje():
+def test_el_dockerfile_retira_perl_y_utilidades_de_montaje():
     dockerfile = (RAIZ / "app" / "Dockerfile").read_text()
     assert "login mount util-linux bsdutils perl-base" in dockerfile
 
