@@ -34,5 +34,8 @@ rules:
               - metavariable-regex:
                   metavariable: $ALG
                   regex: (?i)^none$
-          - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+          # Desactivada, o según un valor que se decide al ejecutar.
+          - patterns:
+              - pattern: 'jwt.decode(..., options={..., "verify_signature": $V, ...}, ...)'
+              - pattern-not: 'jwt.decode(..., options={..., "verify_signature": True, ...}, ...)'
           - pattern: jwt.decode(..., verify=False, ...)
