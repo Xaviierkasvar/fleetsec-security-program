@@ -15,3 +15,10 @@ description = "Contraseña de BD asignada como literal"
 regex = '''(?i)\b(?:db|database|postgres|pg|mysql|rds)_?(?:password|passwd|pwd)\b["']?\s*[:=]\s*["']([^"'\s${}<>]{8,})["']'''
 secretGroup = 1
 keywords = ["password", "passwd", "pwd"]
+
+[[rules]]
+id = "fleetsec-jwt-signing-key"
+description = "Clave de firma JWT asignada como literal"
+regex = '''(?i)\b\w*(?:jwt|signing)_?(?:\w*_)?(?:key|secret)\b["']?\s*[:=]\s*["']([^"'\s${}<>]{16,})["']'''
+secretGroup = 1
+keywords = ["jwt", "signing"]
