@@ -12,7 +12,7 @@ cat > .header.tex <<'TEX'
 \fvset{breaklines=true,breakanywhere=true}
 \setlength{\emergencystretch}{3em}
 \usepackage{etoolbox}
-\AtBeginEnvironment{longtable}{\small}
+\AtBeginEnvironment{longtable}{\footnotesize}
 \sloppy
 TEX
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/data" -w /data "$IMG" \
