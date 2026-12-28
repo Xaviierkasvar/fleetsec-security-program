@@ -213,6 +213,10 @@ Para personal que viaja, la vía es la VPN corporativa con salida en un país pe
 | Protección de borrado, snapshot final, ventanas de secretos | Desactivados. CMK con 7 días, el mínimo de AWS | Poder destruirlo |
 | Copias de RDS | 1 día | Hay informes públicos, no documentación, de que el plan gratuito rechaza más. Se ajusta con `db_backup_retention_days` |
 | Endpoints de interfaz | En una zona | Se cobran por zona |
+| Config, IMDSv2 y cifrado EBS por defecto | Solo en `us-east-2`, en lugar de 17 regiones | El plan no admite otras regiones |
+| Regla de Config sobre GuardDuty | Excluida: quedan 12 de 13 | Sin GuardDuty siempre fallaría |
+| Parámetro `ssl` de RDS | No se declara, por si la API lo rechaza. `rds.force_ssl=1` sigue exigiendo TLS | Evitar un fallo a mitad del despliegue |
+| Tamaños | Los mínimos, sin autoescalado del almacenamiento de RDS | Costo |
 
 RDS y Valkey siguen siendo Multi-AZ, con cifrado y TLS obligatorio.
 
@@ -265,7 +269,7 @@ Tras el segundo `down` quedan, sin costo:
 
 Se puede volver a desplegar sin esperar: el estado conserva el bucket y los alias de KMS quedan libres.
 
-Destruir también revierte tres ajustes de cuenta: política de contraseñas, bloqueo de acceso público de S3 y cifrado EBS por defecto.
+Destruir también deja **sin configurar cuatro ajustes de la cuenta, aunque estuvieran activos antes**: política de contraseñas, bloqueo de acceso público de S3, cifrado EBS por defecto e IMDSv2 por defecto. Por eso conviene una cuenta sin otros usos. Además, `down` borra el grupo de registros `RDSOSMetrics` si no queda ninguna instancia RDS en la región, y el bucket de evidencias pasa su último día sin su política ni su bloqueo de acceso público, aunque sigue siendo privado.
 
 ### Costo
 
@@ -277,15 +281,15 @@ Destruir también revierte tres ajustes de cuenta: política de contraseñas, bl
 | Fargate, 2 tareas | 0,049 | Una sola tarea lo reduce a la mitad, sin alta disponibilidad |
 | ALB, con sus 2 IPv4 y 1 LCU | 0,041 | Necesario: exige dos zonas |
 
-- Supuestos: cargos mensuales prorrateados por hora, sin nivel gratuito, impuestos ni créditos. La LCU, las métricas de Container Insights y todo el uso por sesión son estimaciones declaradas en `SUPUESTOS`, en [aws-demo-cost.py](scripts/aws-demo-cost.py).
-- El uso pesa casi tanto como las horas: AWS Config cobra por cada cambio y evaluación, así que **cada ciclo de creación y destrucción** suma unos 3 USD supuestos. Repetir despliegues cuesta más que alargar uno.
+- Supuestos: cargos mensuales prorrateados por hora, sin nivel gratuito, impuestos ni créditos. Las métricas de Container Insights y el uso por sesión son estimaciones declaradas en `SUPUESTOS`, y se supone 1 LCU constante, en [aws-demo-cost.py](scripts/aws-demo-cost.py).
+- En estas dos sesiones de 4 h, el uso supuesto cuesta casi cuatro veces más que las horas: AWS Config cobra por cada cambio y evaluación, así que **cada ciclo de creación y destrucción** suma unos 3 USD supuestos. Repetir despliegues cuesta más que alargar uno.
 - No se pueden prever: tráfico del WAF, volumen de registros, peticiones a KMS y transferencia de salida.
 
-### Resultado del despliegue del 2026-12-28
+### Resultado del despliegue del 2026-12-28 (UTC)
 
 AWS aceptó los 206 recursos sin errores. [verify.txt](evidence/aws-demo/verify.txt) recoge las 16 comprobaciones finales, todas correctas: registro y login reales, 401 y 403 de la API, una inyección SQL bloqueada por el WAF, y el estado de RDS, Valkey y CloudTrail.
 
-La primera ejecución dio cuatro fallos con una sola causa, corregida en la aplicación: la primera conexión con identidad IAM tardaba más que el plazo de 5 s. [ecr.md](evidence/aws-demo/ecr.md) muestra el análisis de la imagen antes y después de retirar Perl, donde ECR halló dos vulnerabilidades CRITICAL que Trivy clasificaba como MEDIUM.
+La primera ejecución dio cuatro fallos con una sola causa, corregida en la aplicación: la primera conexión con identidad IAM tardaba más que el plazo de 5 s. [ecr.md](evidence/aws-demo/ecr.md) muestra el análisis de la imagen antes y después de retirar Perl, donde ECR halló dos vulnerabilidades CRITICAL.
 
 ### Estado y secretos
 
