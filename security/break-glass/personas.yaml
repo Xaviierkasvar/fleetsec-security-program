@@ -1,0 +1,5 @@
+# Persona que hay detrás de cada cuenta de CODEOWNERS. El break-glass cuenta personas: dos
+# cuentas de la misma persona valen una aprobación. Una cuenta que no figure aquí no cuenta.
+cuentas:
+  Xaviierkasvar: persona-1
+  fcasti10: persona-1
