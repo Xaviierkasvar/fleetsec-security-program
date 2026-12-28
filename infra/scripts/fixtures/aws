@@ -10,7 +10,7 @@ case "$*" in
   *run-task*) echo "arn:aws:ecs:us-east-2:123456789012:task/mock" ;;
   *describe-tasks*exitCode*) echo "${FALSO_CODIGO:-0}" ;;
   *describe-images*) echo "sha256:$(printf 'a%.0s' {1..64})" ;;
-  *list-object-versions*) echo '"2026-01-01T00:00:00+00:00"' ;;
+  *list-object-versions*) echo "${FALSO_ULTIMO-\"$(date -u -d '1 hour ago' +%FT%T+00:00)\"}" ;;
   *filter-log-events*) echo '{"events": [{}]}' ;;
   *length\(*) echo 0 ;;
   *"describe-db-instances --db-instance-identifier"*) echo '{"DBInstances": [{"MultiAZ": true, "StorageEncrypted": true, "PubliclyAccessible": false}]}' ;;
@@ -18,5 +18,7 @@ case "$*" in
   *get-trail-status*) echo True ;;
   *"describe-db-instances --query"*) echo "${FALSO_RDS:-[]}" ;;
   *list-buckets*) echo "${FALSO_S3:-[]}" ;;
+  *get-resources*) echo "${FALSO_ETIQUETADO:-[]}" ;;
+  *describe-key*) echo "${FALSO_CLAVE:-Enabled}" ;;
   *"--output json"*) echo '[]' ;;
 esac
