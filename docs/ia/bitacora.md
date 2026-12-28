@@ -11,10 +11,10 @@ Registro contemporáneo. Cada error se anota cuando ocurre, con la evidencia que
 | 2026-12-27 | Claude Code (subagente backend) | API segura y sus pruebas por hallazgo | 349 pruebas contra PostgreSQL 17 y Redis, repetidas en una segunda ejecución; 52 mutaciones; dos revisiones independientes |
 | 2026-12-27 | Claude Code (subagente DFIR) | IOCs, reglas Sigma, playbook, RCA y mapeo ATT&CK | 49 pruebas de reglas, ensayo del playbook en AWS simulado y revisión de cada documento |
 | 2026-12-27 | Claude Code (subagente de nube) | Módulo Terraform, política Checkov y tabla de cumplimiento | Plan, pruebas, mutaciones y Checkov repetidos; números CIS y artículos de la Ley 1581 contrastados con fuentes |
-| 2026-12-27 y 28 | Claude Code (subagente ofensivo) | Laboratorio vulnerable, PoC e informe VAPT | Los 14 ataques contra ambas versiones, controles negativos y dos revisiones independientes |
-| 2026-12-27 y 28 | Claude Code | Pipeline de GitHub Actions y sus gates | Tres rondas de revisión independiente con ataques a cada gate y siete PR con un fallo deliberado |
+| 2026-12-27 y 28 | Claude Code (subagente ofensivo) | Laboratorio vulnerable, PoC e informe VAPT | Los 14 ataques contra ambas versiones, controles negativos y revisión independiente |
+| 2026-12-27 y 28 | Claude Code | Pipeline de GitHub Actions y sus gates | Varias rondas de revisión independiente con ataques a cada gate y siete PR con un fallo deliberado |
 | 2026-12-28 | Claude Code | Despliegue, verificación y retirada de la demo en AWS, con autorización humana | 16 comprobaciones contra la cuenta real, en `infra/evidence/aws-demo/verify.txt` |
-| 2026-12-28 | Claude Code (subagente revisor) | Revisión de cada PR antes de aprobarlo | Informes con evidencia ejecutada, para un commit exacto |
+| 2026-12-28 | Claude Code (subagente revisor) | Revisión de cada PR desde el 4, antes de aprobarlo | Informes con evidencia ejecutada, para un commit exacto |
 | 2026-12-28 | Claude Code | README final | Comandos ejecutados desde un clon limpio y auditoría independiente |
 
 ## Errores detectados

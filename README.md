@@ -23,7 +23,7 @@ El repositorio contiene una API segura, su gemela vulnerable, un pipeline que bl
 
 | # | Entregable | Resultado | Dónde |
 |---|---|---|---|
-| 01 | Pipeline DevSecOps | Todos los controles activos y obligatorios para fusionar. La ejecución más larga duró 4 min 7 s, con un límite de 15. ZAP cubre 12 de 12 operaciones | [security/](security/README.md) |
+| 01 | Pipeline DevSecOps | Todos los controles activos y obligatorios para fusionar. La ejecución más larga hasta el 2026-12-28 duró 4 min 7 s, con un límite de 15. ZAP cubre 12 de 12 operaciones | [security/](security/README.md) |
 | 02 | VAPT y remediación | 10 de 10 tipos explotados y corregidos, cada uno con prueba de ataque y de uso legítimo | [Informe en PDF](docs/vapt/informe-vapt.pdf) · [lab/](lab/README.md) |
 | 03 | Hardening de AWS | Plan de 457 recursos sin errores. Checkov: 420 aprobados, 0 fallos y 100 omisiones con motivo. Una versión reducida, de 206 recursos, se desplegó en AWS, se verificó y se retiró. El bucket inmutable y sus claves se eliminan al vencer su retención de un día | [infra/](infra/README.md) |
 | 04 | Detección y respuesta | 5 reglas Sigma ejecutadas contra eventos de prueba y playbook ensayado en un AWS simulado: 37 comprobaciones ejecutadas y 5 solo de sintaxis | [detection/](detection/README.md) · [ir/](ir/README.md) |
@@ -124,20 +124,20 @@ Con el entorno detenido (`make down`), porque ZAP usa la misma red:
 
 ### Desplegar en AWS (opcional)
 
-[infra/README.md](infra/README.md#despliegue-de-demostración) explica el despliegue desechable. Cuesta unos 0,24 USD por hora, más unos 3,7 USD estimados por cada ciclo de creación y destrucción.
+[infra/README.md](infra/README.md#despliegue-de-demostración) explica el despliegue desechable. Cuesta unos 0,24 USD por hora, más unos 3,7 USD estimados por sesión, entre crearlo y destruirlo.
 
 En AWS no hay datos de ejemplo ni usuario administrador: `/auth/register` solo crea conductores. Dar el rol `admin` exige una tarea puntual con la credencial maestra de la base de datos, que este repositorio no incluye.
 
 ## Estado actual y objetivo de seguridad
 
-«Estado actual» es la situación de FleetSec que se deduce del enunciado y del incidente. «Objetivo» es lo que define este repositorio. En el diagrama del estado actual, la flecha continua es lo que consta en la línea de tiempo; la discontinua, una inferencia. No consta qué identidad ejecutó las acciones posteriores a la escalada.
+«Estado actual» es la situación de FleetSec que se deduce del enunciado y del incidente. «Objetivo» es lo que define este repositorio. En el diagrama del estado actual, la flecha continua es lo que consta en la línea de tiempo; la discontinua, una inferencia. No consta qué identidad ejecutó las acciones posteriores al acceso inicial.
 
 ### Estado actual
 
 ```mermaid
 flowchart LR
   AT[Atacante desde Tor] -->|"credencial válida"| INI[Usuario IAM<br/>sin identificar]
-  INI -->|"crea acceso a consola y le da AdministratorAccess"| SVC[svc-monitoring]
+  INI -.->|"se crea acceso a consola y se adjunta AdministratorAccess"| SVC[svc-monitoring]
   SVC -.->|"387 lecturas en 8 min"| S3[(S3 con datos<br/>de conductores)]
   SVC -.->|"12 descifrados"| KMS[prod-data-key]
   SVC -.->|"registra una imagen externa;<br/>ejecución sin confirmar"| ECS[ECS producción]
@@ -225,7 +225,7 @@ Las rutas, variables y formatos compartidos están en el [contrato técnico](doc
 
 - **Un PR por bloque**, con commits atómicos en formato Conventional Commits. Un hook valida el mensaje.
 - **`main` está protegida:** exige los controles en verde, una aprobación y la revisión de un dueño del código. No admite push forzado ni excepciones. Los controles son obligatorios desde el PR 21; antes solo se exigía una aprobación.
-- **Quién aprobó:** los PR se abren con `Xaviierkasvar` y se aprueban con `fcasti10`. **Ambas cuentas son de la misma persona.** Los PR 1 a 3 los aprobó en persona, y el agente de IA los fusionó con su autorización. Desde el PR 4, el agente también registró la aprobación con esa cuenta, con autorización expresa y después de una revisión hecha por otro agente. Los informes de esa revisión no están en GitHub; sus hallazgos están en la [bitácora](docs/ia/bitacora.md). No equivale a la revisión de una segunda persona.
+- **Quién aprobó:** los PR se abren con `Xaviierkasvar` y se aprueban con `fcasti10`. **Ambas cuentas son de la misma persona.** Los PR 1 a 3 los aprobó en persona, y el agente de IA los fusionó con su autorización. Desde el PR 4, el agente también registró la aprobación con esa cuenta, con autorización expresa y después de una revisión hecha por otro agente. Los informes de esa revisión no están en GitHub; los errores principales que hallaron están en la [bitácora](docs/ia/bitacora.md). No equivale a la revisión de una segunda persona.
 - **Break-glass no funciona todavía:** exige dos personas distintas de quien lo solicita, y no las hay. Se dejó bloqueado en lugar de simularlo.
 
 ## Reporte de IA
