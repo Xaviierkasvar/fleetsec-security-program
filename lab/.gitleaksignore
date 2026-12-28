@@ -4,3 +4,4 @@
 # Regenerar con: gitleaks dir lab/vulnerable --config .gitleaks.toml --report-format json
 lab/vulnerable/app/settings.py:aws-access-token:16
 lab/vulnerable/app/settings.py:generic-api-key:17
+lab/vulnerable/app/settings.py:fleetsec-jwt-signing-key:12
