@@ -8,10 +8,12 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
 FROM python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
-# pip no se usa en ejecución.
+# pip, Perl y las utilidades de montaje e inicio de sesión no se usan en ejecución.
 RUN python -m pip uninstall --yes pip \
     && groupadd --gid 10001 app \
-    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app \
+    && dpkg --purge --force-depends --force-remove-essential --force-remove-protected \
+        login mount util-linux bsdutils perl-base
 WORKDIR /app
 # Raíces de RDS para verify-full. Si AWS publica un paquete nuevo, el build falla hasta revisar el hash.
 ADD --checksum=sha256:90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b --chmod=0444 \
