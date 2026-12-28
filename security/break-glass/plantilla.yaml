@@ -1,0 +1,13 @@
+# Copia este archivo a requests/BG-AAAAMMDD-NN.yaml y rellénalo. Va solo en su PR.
+id: BG-AAAAMMDD-NN            # igual que el nombre del archivo
+motivo: >-
+  Qué ocurre, a quién afecta y por qué no puede esperar a la corrección.
+solicitante: usuario          # autor del PR
+gates: [sca]                  # sast, sca, iac, image o dast
+alcance:
+  pull_request: 0             # PR que se quiere fusionar
+  commit: "0000000000000000000000000000000000000000"   # último commit de ese PR
+solicitado: 2026-01-01T10:00:00Z
+caduca: 2026-01-01T22:00:00Z  # 24 horas como máximo
+remediacion: >-
+  Qué se corregirá, quién y en qué plazo.
