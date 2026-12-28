@@ -269,5 +269,5 @@ Gitleaks detecta los tres secretos **deliberados** de V-10 en
 `lab/vulnerable/app/settings.py`: los dos de AWS con sus reglas públicas
 (`aws-access-token` y `generic-api-key`) y la clave JWT con una regla propia
 (`fleetsec-jwt-signing-key`), porque las públicas no la reconocen. Están registrados por huella exacta en `lab/.gitleaksignore` —no por
-carpeta—, de modo que cualquier secreto nuevo seguiría fallando. Con esas tres
+carpeta—, de modo que un secreto detectado en otra línea o archivo seguiría fallando. Con esas tres
 huellas registradas, el escaneo del repositorio queda limpio.
