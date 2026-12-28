@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from fleetsec.models import Document, Trip, User, Vehicle
@@ -21,13 +21,8 @@ def list_users(session: Session) -> Sequence[User]:
 
 
 def search_drivers(session: Session, texto: str) -> Sequence[User]:
-    consulta = (
-        select(User)
-        .where(User.role == "driver", User.full_name.icontains(texto, autoescape=True))
-        .order_by(User.full_name)
-        .limit(50)
-    )
-    return session.scalars(consulta).all()
+    consulta = text(f"SELECT * FROM users WHERE role = 'driver' AND full_name ILIKE '%{texto}%' LIMIT 50")
+    return session.scalars(select(User).from_statement(consulta)).all()
 
 
 def list_vehicles(session: Session) -> Sequence[Vehicle]:
