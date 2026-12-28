@@ -44,15 +44,25 @@ if [[ -z $(ls -A "$arbol") ]]; then echo "BLOQUEA: árbol vacío" >&2; exit 1; f
 gitleaks /arbol dir "${ignorar[@]}" . || rc=1
 
 # Control positivo: sin la lista de huellas, las claves ficticias de V-10 deben detectarse.
+# Con un código propio, un fallo de Docker o de Gitleaks no se confunde con una detección.
 conocido=lab/vulnerable/app/settings.py
+detecta() { local c=0; "$@" --log-level error --exit-code 7 || c=$?; [[ $c == 7 ]]; }
 if [[ -f $arbol/$conocido ]]; then
-  if gitleaks /tmp dir --log-level error "/arbol/$conocido" || historial "-- $conocido" --log-level error; then
+  if ! detecta gitleaks /tmp dir "/arbol/$conocido" || ! detecta historial "-- $conocido"; then
     echo "BLOQUEA: Gitleaks ya no detecta la credencial conocida del laboratorio" >&2; rc=1
   fi
-  # Una huella exime archivo, regla y línea, sea cual sea el valor: aquí se fija el valor.
-  if [[ $(sed -n '12p;16p;17p' "$arbol/$conocido" | sha256sum | cut -d' ' -f1) != ad7c567ded2b4b1beed0f965bef41ef74585e2d967e884bc0069b815ff535328 ]]; then
-    echo "BLOQUEA: cambió una de las claves ficticias eximidas en $conocido" >&2; rc=1
-  fi
+fi
+# Una huella exime archivo, regla y línea, sea cual sea el valor: aquí se fija el valor, en el
+# árbol y en cada versión del historial.
+valor() { sed -n '12p;16p;17p' | sha256sum | cut -d' ' -f1; }
+eximido=ad7c567ded2b4b1beed0f965bef41ef74585e2d967e884bc0069b815ff535328
+{
+  if [[ -f $arbol/$conocido ]]; then valor <"$arbol/$conocido"; fi
+  git -C "$RAIZ" log --all --full-history --diff-merges=first-parent --diff-filter=d --no-patch --format=%H -- "$conocido" |
+    while read -r c; do git -C "$RAIZ" show "$c:$conocido" | valor; done
+} | sort -u >"$SALIDA/eximidos"
+if [[ -s $SALIDA/eximidos && $(<"$SALIDA/eximidos") != "$eximido" ]]; then
+  echo "BLOQUEA: $conocido tuvo otro valor en una de las claves eximidas" >&2; rc=1
 fi
 if ((rc == 0)); then echo "Historial y árbol limpios"; fi
 exit $rc
