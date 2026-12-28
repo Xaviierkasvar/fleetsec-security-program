@@ -9,3 +9,9 @@ variable "account_id" {
 variable "partition" {
   type = string
 }
+
+variable "ephemeral" {
+  description = "Entorno desechable: permite destruirlo sin conservar nada."
+  type        = bool
+  default     = false
+}

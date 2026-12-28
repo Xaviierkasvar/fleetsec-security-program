@@ -21,3 +21,9 @@ variable "scp_target_ids" {
 variable "security_admin_role_arns" {
   type = list(string)
 }
+
+variable "enable_access_analyzer" {
+  description = "Crea un analizador de acceso externo por región."
+  type        = bool
+  default     = true
+}

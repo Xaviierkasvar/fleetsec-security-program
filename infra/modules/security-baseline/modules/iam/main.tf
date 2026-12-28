@@ -10,7 +10,7 @@ resource "aws_iam_account_password_policy" "this" {
 }
 
 resource "aws_accessanalyzer_analyzer" "account" {
-  for_each = var.regions
+  for_each = var.enable_access_analyzer ? var.regions : []
 
   region        = each.value
   analyzer_name = "${var.name_prefix}-external-access"

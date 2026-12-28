@@ -29,8 +29,9 @@ locals {
         # Vacío: sin salida a Internet, ningún webhook externo es alcanzable.
         WEBHOOK_ALLOWED_HOSTS = ""
         LOG_LEVEL             = "INFO"
-        # CloudFront y ALB: el cliente es el penúltimo valor de X-Forwarded-For.
-        TRUSTED_PROXY_HOPS = "2"
+        # Con CloudFront y ALB, el cliente es el penúltimo valor de
+        # X-Forwarded-For. Solo con ALB, el último.
+        TRUSTED_PROXY_HOPS = tostring(var.trusted_proxy_hops)
       })
       secrets = {
         JWT_SIGNING_KEY = aws_secretsmanager_secret.jwt.arn
@@ -76,6 +77,7 @@ locals {
 resource "aws_ecr_repository" "app" {
   name                 = "${var.name_prefix}/app"
   image_tag_mutability = "IMMUTABLE"
+  force_delete         = var.ephemeral ? true : null
 
   image_scanning_configuration {
     scan_on_push = true
@@ -98,7 +100,7 @@ resource "aws_secretsmanager_secret" "jwt" {
   name                    = "${var.name_prefix}/jwt-signing-key"
   description             = "Clave de firma JWT de la API"
   kms_key_id              = var.kms_key_arns.secrets
-  recovery_window_in_days = 30
+  recovery_window_in_days = var.ephemeral ? 0 : 30
 }
 
 resource "aws_secretsmanager_secret_version" "jwt" {
@@ -236,7 +238,7 @@ resource "aws_ecs_service" "api" {
   name                   = "api"
   cluster                = aws_ecs_cluster.this.id
   task_definition        = aws_ecs_task_definition.this["api"].arn
-  desired_count          = 2
+  desired_count          = var.desired_count
   launch_type            = "FARGATE"
   enable_execute_command = false
 

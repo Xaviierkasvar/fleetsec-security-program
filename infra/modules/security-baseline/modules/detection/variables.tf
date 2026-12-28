@@ -29,3 +29,15 @@ variable "threat_intel_content" {
 variable "alerts_topic_arn" {
   type = string
 }
+
+variable "enable_guardduty" {
+  description = "Detectores, lista de amenazas y avisos de GuardDuty."
+  type        = bool
+  default     = true
+}
+
+variable "enable_security_hub" {
+  description = "Security Hub con FSBP y CIS v1.4."
+  type        = bool
+  default     = true
+}

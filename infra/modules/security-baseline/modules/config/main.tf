@@ -1,6 +1,12 @@
 # CIS 3.5 pide el rol vinculado al servicio, no uno propio.
 resource "aws_iam_service_linked_role" "config" {
+  count = var.service_linked_role_arn == null ? 1 : 0
+
   aws_service_name = "config.amazonaws.com"
+}
+
+locals {
+  recorder_role_arn = var.service_linked_role_arn == null ? aws_iam_service_linked_role.config[0].arn : var.service_linked_role_arn
 }
 
 # Graba en todas las regiones hacia un único bucket. Los recursos globales, solo
@@ -11,7 +17,7 @@ resource "aws_config_configuration_recorder" "this" {
 
   region   = each.value
   name     = var.name_prefix
-  role_arn = aws_iam_service_linked_role.config.arn
+  role_arn = local.recorder_role_arn
 
   recording_group {
     all_supported                 = true
@@ -75,7 +81,7 @@ locals {
 }
 
 resource "aws_config_config_rule" "this" {
-  for_each = local.rules
+  for_each = { for k, r in local.rules : k => r if !contains(var.excluded_rules, k) }
 
   name             = each.key
   input_parameters = try(jsonencode(each.value.parameters), null)

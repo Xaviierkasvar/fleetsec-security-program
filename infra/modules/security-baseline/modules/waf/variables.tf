@@ -26,3 +26,9 @@ variable "log_retention_days" {
 variable "logs_kms_key_arn" {
   type = string
 }
+
+variable "behind_cloudfront" {
+  description = "En REGIONAL, si el tráfico llega a través de CloudFront."
+  type        = bool
+  default     = true
+}

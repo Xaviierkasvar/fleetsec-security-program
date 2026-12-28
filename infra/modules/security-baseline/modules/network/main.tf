@@ -214,7 +214,7 @@ resource "aws_network_acl_rule" "front_out" {
 resource "aws_security_group" "alb" {
   #checkov:skip=CKV2_AWS_5:Falso positivo. Se adjunta en otro submódulo a través de un output
   name        = "${var.name_prefix}-alb"
-  description = "Entrada HTTPS solo desde CloudFront"
+  description = var.alb_ingress_description.group
   vpc_id      = aws_vpc.this.id
 }
 
@@ -247,7 +247,7 @@ resource "aws_security_group" "endpoints" {
 
 resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
   security_group_id = aws_security_group.alb.id
-  description       = "HTTPS desde el prefix list gestionado de CloudFront"
+  description       = var.alb_ingress_description.rule
   prefix_list_id    = var.cloudfront_prefix_list_id
   ip_protocol       = "tcp"
   from_port         = 443
@@ -362,7 +362,7 @@ resource "aws_vpc_endpoint" "interface" {
   service_name        = "com.amazonaws.${var.region}.${each.value}"
   vpc_endpoint_type   = "Interface"
   private_dns_enabled = true
-  subnet_ids          = [for s in aws_subnet.app : s.id]
+  subnet_ids          = [for az in coalesce(var.endpoint_zones, var.availability_zones) : aws_subnet.app[az].id]
   security_group_ids  = [aws_security_group.endpoints.id]
 
   policy = jsonencode({

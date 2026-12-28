@@ -122,6 +122,7 @@ resource "aws_s3_bucket" "this" {
 
   bucket              = local.bucket_names[each.key]
   object_lock_enabled = each.key == "evidence"
+  force_destroy       = var.ephemeral
 }
 
 resource "aws_s3_bucket_ownership_controls" "this" {

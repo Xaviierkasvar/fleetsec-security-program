@@ -2,7 +2,7 @@
 
 resource "aws_guardduty_detector" "this" {
   #checkov:skip=CKV2_AWS_3:Pide administración desde Organizations. Aquí se activa por región en una sola cuenta
-  for_each = var.regions
+  for_each = local.regions
 
   region                       = each.value
   enable                       = true
@@ -10,14 +10,17 @@ resource "aws_guardduty_detector" "this" {
 }
 
 locals {
+  # Sin GuardDuty no hay detectores, reglas ni reenvíos.
+  regions = var.enable_guardduty ? var.regions : []
+
   features = toset(["S3_DATA_EVENTS", "EBS_MALWARE_PROTECTION", "RDS_LOGIN_EVENTS"])
 
   region_features = {
-    for pair in setproduct(var.regions, local.features) :
+    for pair in setproduct(local.regions, local.features) :
     "${pair[0]}/${pair[1]}" => { region = pair[0], feature = pair[1] }
   }
 
-  secondary_regions = setsubtract(var.regions, [var.region])
+  secondary_regions = setsubtract(local.regions, [var.region])
   main_bus_arn      = "arn:${var.partition}:events:${var.region}:${var.account_id}:event-bus/default"
 
   # Las reglas no se solapan: un hallazgo genera un solo aviso.
@@ -44,7 +47,7 @@ locals {
       source      = ["aws.guardduty"]
       detail-type = ["GuardDuty Finding"]
       detail      = detail
-    })
+    }) if var.enable_guardduty
   }
 
   forwards = {
@@ -66,6 +69,8 @@ resource "aws_guardduty_detector_feature" "this" {
 
 resource "aws_s3_object" "threat_intel" {
   #checkov:skip=CKV_AWS_186:Lista pública de IP maliciosas. Con SSE-S3, GuardDuty la lee sin abrir la CMK de registros
+  count = var.enable_guardduty ? 1 : 0
+
   bucket                 = var.artifacts_bucket_id
   key                    = "threat-intel/fleetsec-threat-intel-set.txt"
   content                = var.threat_intel_content
@@ -74,10 +79,12 @@ resource "aws_s3_object" "threat_intel" {
 }
 
 resource "aws_guardduty_threatintelset" "incident" {
+  count = var.enable_guardduty ? 1 : 0
+
   name        = "${var.name_prefix}-incident-iocs"
   detector_id = aws_guardduty_detector.this[var.region].id
   format      = "TXT"
-  location    = "https://s3.amazonaws.com/${aws_s3_object.threat_intel.bucket}/${aws_s3_object.threat_intel.key}"
+  location    = "https://s3.amazonaws.com/${aws_s3_object.threat_intel[0].bucket}/${aws_s3_object.threat_intel[0].key}"
   activate    = true
 }
 
@@ -113,10 +120,12 @@ resource "aws_cloudwatch_event_target" "forward" {
   region   = each.value.region
   rule     = aws_cloudwatch_event_rule.forward[each.key].name
   arn      = local.main_bus_arn
-  role_arn = aws_iam_role.forward.arn
+  role_arn = aws_iam_role.forward[0].arn
 }
 
 resource "aws_iam_role" "forward" {
+  count = var.enable_guardduty ? 1 : 0
+
   name = "${var.name_prefix}-guardduty-forward"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -130,8 +139,10 @@ resource "aws_iam_role" "forward" {
 }
 
 resource "aws_iam_role_policy" "forward" {
+  count = var.enable_guardduty ? 1 : 0
+
   name = "put-events-main-bus"
-  role = aws_iam_role.forward.id
+  role = aws_iam_role.forward[0].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -145,14 +156,18 @@ resource "aws_iam_role_policy" "forward" {
 # --- Security Hub ---
 
 resource "aws_securityhub_account" "this" {
+  count = var.enable_security_hub ? 1 : 0
+
   enable_default_standards  = false
   control_finding_generator = "SECURITY_CONTROL"
 }
 
 resource "aws_securityhub_standards_subscription" "this" {
   for_each = {
-    fsbp   = "aws-foundational-security-best-practices/v/1.0.0"
-    cis-14 = "cis-aws-foundations-benchmark/v/1.4.0"
+    for k, v in {
+      fsbp   = "aws-foundational-security-best-practices/v/1.0.0"
+      cis-14 = "cis-aws-foundations-benchmark/v/1.4.0"
+    } : k => v if var.enable_security_hub
   }
 
   standards_arn = "arn:${var.partition}:securityhub:${var.region}::standards/${each.value}"

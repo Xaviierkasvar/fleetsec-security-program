@@ -21,3 +21,9 @@ variable "node_type" {
 variable "token_version" {
   type = number
 }
+
+variable "ephemeral" {
+  description = "Entorno desechable: permite destruirlo sin conservar nada."
+  type        = bool
+  default     = false
+}
