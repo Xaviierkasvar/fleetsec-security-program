@@ -23,15 +23,15 @@ El repositorio contiene una API segura, su gemela vulnerable, un pipeline que bl
 
 | # | Entregable | Resultado | Dónde |
 |---|---|---|---|
-| 01 | Pipeline DevSecOps | Todos los controles activos y obligatorios para fusionar. Menos de 4 minutos por ejecución, con un límite de 15. ZAP cubre 12 de 12 operaciones | [security/](security/README.md) |
+| 01 | Pipeline DevSecOps | Todos los controles activos y obligatorios para fusionar. La ejecución más larga duró 4 min 7 s, con un límite de 15. ZAP cubre 12 de 12 operaciones | [security/](security/README.md) |
 | 02 | VAPT y remediación | 10 de 10 tipos explotados y corregidos, cada uno con prueba de ataque y de uso legítimo | [Informe en PDF](docs/vapt/informe-vapt.pdf) · [lab/](lab/README.md) |
-| 03 | Hardening de AWS | Plan de 457 recursos sin errores y Checkov sin fallos. Una versión reducida, de 206 recursos, se desplegó en AWS, se verificó y se destruyó | [infra/](infra/README.md) |
-| 04 | Detección y respuesta | 5 reglas Sigma ejecutadas contra eventos de prueba y playbook ensayado en un AWS simulado | [detection/](detection/README.md) · [ir/](ir/README.md) |
+| 03 | Hardening de AWS | Plan de 457 recursos sin errores. Checkov: 420 aprobados, 0 fallos y 100 omisiones con motivo. Una versión reducida, de 206 recursos, se desplegó en AWS, se verificó y se retiró. El bucket inmutable y sus claves se eliminan al vencer su retención de un día | [infra/](infra/README.md) |
+| 04 | Detección y respuesta | 5 reglas Sigma ejecutadas contra eventos de prueba y playbook ensayado en un AWS simulado: 37 comprobaciones ejecutadas y 5 solo de sintaxis | [detection/](detection/README.md) · [ir/](ir/README.md) |
 | 05 | Documentación | Este README, 9 ADR y la [bitácora de IA](docs/ia/bitacora.md) | [docs/](docs/) |
 | Bonus | Entorno en un comando | `make up` levanta la API segura y el laboratorio | [Puesta en marcha](#puesta-en-marcha) |
 | Bonus | Hallazgos adicionales | 4 más: inyección de comandos, deserialización insegura, autorización ausente y CORS abierto | [Informe](docs/vapt/informe-vapt.md#hallazgos-adicionales-bonus) |
 
-La prueba de que cada control bloquea son [siete PR con un fallo deliberado](security/README.md#evidencia-de-que-cada-gate-bloquea), uno por control.
+La prueba de que los controles bloquean son [siete PR con un fallo deliberado](security/README.md#evidencia-de-que-cada-gate-bloquea), uno por cada control de seguridad principal.
 
 ### Dónde está cada requisito
 
@@ -39,7 +39,7 @@ La prueba de que cada control bloquea son [siete PR con un fallo deliberado](sec
 |---|---|
 | Reglas Semgrep propias (4) | [security/semgrep/rules/](security/semgrep/rules/) |
 | Umbrales, supresiones y optimizaciones del pipeline | [security/README.md](security/README.md) |
-| SBOM CycloneDX | Artefacto `sbom` de cada [ejecución](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/workflows/security.yml) |
+| SBOM CycloneDX | Artefacto `sbom` de cada [ejecución que construye la imagen](https://github.com/Xaviierkasvar/fleetsec-security-program/actions/workflows/security.yml) |
 | Break-glass | [security/break-glass/](security/break-glass/README.md) |
 | Fichas con CVSS, OWASP, CWE, impacto y remediación | [Informe VAPT](docs/vapt/informe-vapt.md) |
 | PoC y su evidencia | [lab/exploits/](lab/exploits/) |
@@ -58,12 +58,12 @@ Linux, o WSL 2 en Windows. No hace falta cuenta de AWS.
 
 | Herramienta | Para qué |
 |---|---|
-| Docker con Compose v2, `make`, `openssl` | Todo |
+| Docker con Compose v2, `git`, `make`, `openssl`, `curl` y `jq` | Todo |
 | [uv](https://docs.astral.sh/uv/) | PoC, reglas Sigma y controles del pipeline. Descarga Python 3.13 si falta |
-| `jq` | Controles del pipeline, infraestructura y ensayo del playbook |
+| Python 3 | Infraestructura, ensayo del playbook y prueba de los hooks |
 | Terraform 1.17 | Solo infraestructura |
 | AWS CLI v2 | Solo el ensayo del playbook |
-| [pre-commit](https://pre-commit.com/) y [Gitleaks](https://github.com/gitleaks/gitleaks) 8.30 | Solo para contribuir |
+| [pre-commit](https://pre-commit.com/) y [Gitleaks](https://github.com/gitleaks/gitleaks) 8.30 | Solo para contribuir y para `make test-hooks` |
 
 ### Levantar el entorno
 
@@ -107,7 +107,7 @@ Con el entorno detenido (`make down`), porque ZAP usa la misma red:
 
 | Comando | Qué hace |
 |---|---|
-| `make verify` | Todos los siguientes, menos `hooks` |
+| `make verify` | Todos los siguientes, hasta `ir-rehearsal`. No analiza la imagen ni genera el SBOM: [cómo hacerlo](security/README.md#gates) |
 | `make test` | Pruebas de la API contra PostgreSQL y Redis reales |
 | `make secrets` | Gitleaks sobre el historial y el árbol |
 | `make gates` | Pruebas del pipeline, supresiones e imágenes sin versión fija |
@@ -118,31 +118,34 @@ Con el entorno detenido (`make down`), porque ZAP usa la misma red:
 | `make sigma` | Reglas Sigma contra eventos sintéticos |
 | `make ir-rehearsal` | Playbook contra un AWS simulado |
 | `make hooks` | Instala los controles previos al commit |
+| `make test-hooks` | Comprueba que esos controles rechazan secretos y mensajes no válidos |
 
 `make` sin argumentos lista todos los comandos.
 
 ### Desplegar en AWS (opcional)
 
-[infra/README.md](infra/README.md#despliegue-de-demostración) explica el despliegue desechable. Cuesta unos 0,24 USD por hora, más unos 3 USD supuestos por cada ciclo de creación y destrucción.
+[infra/README.md](infra/README.md#despliegue-de-demostración) explica el despliegue desechable. Cuesta unos 0,24 USD por hora, más unos 3,7 USD estimados por cada ciclo de creación y destrucción.
 
 En AWS no hay datos de ejemplo ni usuario administrador: `/auth/register` solo crea conductores. Dar el rol `admin` exige una tarea puntual con la credencial maestra de la base de datos, que este repositorio no incluye.
 
 ## Estado actual y objetivo de seguridad
 
-«Estado actual» es la situación de FleetSec que se deduce del enunciado y del incidente. «Objetivo» es lo que define este repositorio.
+«Estado actual» es la situación de FleetSec que se deduce del enunciado y del incidente. «Objetivo» es lo que define este repositorio. En el diagrama del estado actual, la flecha continua es lo que consta en la línea de tiempo; la discontinua, una inferencia. No consta qué identidad ejecutó las acciones posteriores a la escalada.
 
 ### Estado actual
 
 ```mermaid
 flowchart LR
-  AT[Atacante desde Tor] -->|"credencial válida"| IAM[Consola IAM]
-  IAM -->|"crea acceso y se da AdministratorAccess"| SVC[svc-monitoring]
-  SVC -->|"387 lecturas en 8 min"| S3[(S3 con datos<br/>de conductores)]
-  S3 -.->|"mismo volumen: relación inferida"| HOST[Host interno 10.0.2.45]
+  AT[Atacante desde Tor] -->|"credencial válida"| INI[Usuario IAM<br/>sin identificar]
+  INI -->|"crea acceso a consola y le da AdministratorAccess"| SVC[svc-monitoring]
+  SVC -.->|"387 lecturas en 8 min"| S3[(S3 con datos<br/>de conductores)]
+  SVC -.->|"12 descifrados"| KMS[prod-data-key]
+  SVC -.->|"registra una imagen externa;<br/>ejecución sin confirmar"| ECS[ECS producción]
+  SVC -.->|"DeleteTrail, bloqueado por SCP"| CT[CloudTrail]
+  S3 -.->|"volumen equivalente"| HOST[Host interno 10.0.2.45]
   HOST -->|"49 GB por el puerto 443"| AT
-  SVC -->|"imagen externa"| ECS[ECS producción]
-  SVC -->|"DeleteTrail, bloqueado por SCP"| CT[CloudTrail]
-  GD[GuardDuty avisa en T+00:00] -.->|"la alerta llega en T+02:00"| EQ[Equipo de respuesta]
+  EC2[Instancia EC2] -->|"exfiltración por DNS"| EXT[Destino sin identificar]
+  GD[GuardDuty detecta en T+00:00] -->|"la alerta llega en T+02:00"| EQ[Equipo de respuesta]
 ```
 
 ### Objetivo
@@ -173,13 +176,13 @@ El detalle de red, cifrado y registro está en los [diagramas de infraestructura
 | Aspecto | Estado actual | Objetivo en este repositorio | Qué falta para operar |
 |---|---|---|---|
 | Código | Sin programa de seguridad maduro | Ningún cambio llega a `main` con un control en rojo | Una segunda persona que revise |
-| Identidad | Un usuario se dio permisos totales en 22 minutos | Roles mínimos y SCP que impide adjuntar `AdministratorAccess` | MFA obligatorio e IAM Identity Center |
+| Identidad | En 22 minutos, `svc-monitoring` tenía permisos totales | Roles mínimos y SCP que impide adjuntar `AdministratorAccess` | MFA obligatorio e IAM Identity Center |
 | Salida de datos | 49 GB hacia Tor desde un host interno | Capa de aplicación sin ruta a Internet | DNS Firewall; proxy de salida si se activan los webhooks |
 | Registros | Se bloqueó `DeleteTrail`, pero no consta el resto | Copia inmutable y SCP para toda la familia antiforense | Un SIEM que ejecute las reglas Sigma |
-| Alertas | Dos horas entre el primer aviso y la respuesta | Avisos también para hallazgos de identidad MEDIUM | Una guardia que los atienda |
+| Alertas | El hallazgo de GuardDuty tardó dos horas en llegar al equipo. Un proveedor había avisado 48 horas antes | Avisos también para hallazgos de identidad MEDIUM | Una guardia que los atienda |
 | Datos personales | Sin confirmar qué datos se expusieron | Cifrado con clave propia y registros sin datos personales | Clasificación, retención y aviso a la SIC |
 
-La última columna se desarrolla en el [plan de remediación](ir/plan-remediacion.md).
+La última columna se desarrolla, en su mayor parte, en el [plan de remediación](ir/plan-remediacion.md).
 
 ## Cumplimiento
 
@@ -221,8 +224,8 @@ Las rutas, variables y formatos compartidos están en el [contrato técnico](doc
 ## Cómo se trabajó
 
 - **Un PR por bloque**, con commits atómicos en formato Conventional Commits. Un hook valida el mensaje.
-- **`main` está protegida:** exige los controles en verde, una aprobación y la revisión de un dueño del código. No admite push forzado ni excepciones.
-- **Quién aprobó:** los PR se abren con `Xaviierkasvar` y se aprueban con `fcasti10`. **Ambas cuentas son de la misma persona.** Los PR 1 a 3 los aprobó en persona. Desde el PR 4, la aprobación la registró el agente de IA con esa cuenta y su autorización expresa, después de una revisión hecha por otro agente. No equivale a la revisión de una segunda persona.
+- **`main` está protegida:** exige los controles en verde, una aprobación y la revisión de un dueño del código. No admite push forzado ni excepciones. Los controles son obligatorios desde el PR 21; antes solo se exigía una aprobación.
+- **Quién aprobó:** los PR se abren con `Xaviierkasvar` y se aprueban con `fcasti10`. **Ambas cuentas son de la misma persona.** Los PR 1 a 3 los aprobó en persona, y el agente de IA los fusionó con su autorización. Desde el PR 4, el agente también registró la aprobación con esa cuenta, con autorización expresa y después de una revisión hecha por otro agente. Los informes de esa revisión no están en GitHub; sus hallazgos están en la [bitácora](docs/ia/bitacora.md). No equivale a la revisión de una segunda persona.
 - **Break-glass no funciona todavía:** exige dos personas distintas de quien lo solicita, y no las hay. Se dejó bloqueado en lugar de simularlo.
 
 ## Reporte de IA
@@ -241,16 +244,16 @@ Se usó **Claude Code**, con agentes especializados. Escribió la mayor parte de
 | Pipeline | Ataques a los propios controles y siete PR con fallos deliberados |
 | Revisión de los PR | Un agente distinto del que escribió el cambio, con el encargo de romperlo |
 
-La [bitácora](docs/ia/bitacora.md) recoge cada uso y cada error.
+La [bitácora](docs/ia/bitacora.md) recoge los usos principales y los errores detectados.
 
 ### Un error de seguridad de la IA
 
 **El control de secretos daba verde sin haber leído el historial.**
 
-- **Qué generó la IA:** un script que ejecutaba Gitleaks sobre todas las ramas y confiaba en su código de salida. Pasaba las pruebas y se dio por bueno.
+- **Qué generó la IA:** un script que ejecutaba Gitleaks sobre todas las ramas y confiaba en su código de salida. Terminaba en verde.
 - **Por qué era grave:** si git emite un aviso, Gitleaks deja de leer y aun así devuelve 0. Bastaba una línea en `.gitattributes` para publicar una clave con el control en verde.
 - **Cómo se detectó:** no se aceptó el verde como prueba. Se encargó una revisión independiente para atacar el control, y en una copia de trabajo apareció «0 commits scanned» junto a un resultado correcto.
-- **Cómo se corrigió:** el [script](security/tools/secretos.sh) exige haber leído al menos los commits que añaden contenido, bloquea ante cualquier aviso de git y comprueba en cada ejecución que sigue detectando una clave conocida.
+- **Cómo se corrigió:** antes de fusionarlo en `main`. El [script](security/tools/secretos.sh) exige haber leído al menos los commits que añaden contenido, bloquea ante cualquier aviso de git y comprueba en cada ejecución que sigue detectando una clave conocida.
 - **Qué cambió después:** un control solo se da por válido cuando se le ha visto bloquear. De ahí salieron los siete PR con fallos deliberados.
 
 ### Qué no delegaría a la IA sin supervisión
@@ -273,7 +276,7 @@ Le delego borradores, pruebas, búsqueda de fallos y tareas repetitivas, con tre
 ### Límites conocidos
 
 - **Break-glass** no tiene prueba de principio a fin, por falta de una segunda persona.
-- **GuardDuty, Security Hub, SCP, CloudFront y la multirregión** solo están validados en el plan: la cuenta de AWS utilizada no los admite.
+- **GuardDuty, Security Hub, Access Analyzer, SCP, CloudFront con su WAF y la multirregión** solo están validados en el plan: la cuenta de AWS utilizada no admite esa configuración.
 - **VirusTotal, AbuseIPDB y la API de Shodan** no se consultaron: requieren claves. La IP se enriqueció con RIPEstat, Onionoo, OTX, la lista de salidas de Tor y Shodan InternetDB.
 - **Imagen de contenedor:** un HIGH sin corrección publicada se informa y no bloquea. Es una [desviación declarada](security/README.md#equivalencia-de-severidades).
 - **Archivos del propio pipeline:** un PR que cambie `.github/` puede alterar sus controles. Lo cubre la revisión de un dueño del código, que hoy no es independiente.
