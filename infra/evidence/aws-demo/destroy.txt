@@ -1,4 +1,5 @@
 Segunda pasada de `aws-demo.sh down` en us-east-2. Horas en UTC. Cuenta, nombre completo del bucket e ID de las claves omitidos.
+El bloque «Antes» se transcribió a mano de una consulta de solo lectura. En el extracto, las rutas de Terraform están abreviadas.
 
 ## Antes, 2026-12-29 04:55:06
 Bucket de evidencias: 172 versiones, 0 marcadores de borrado
@@ -19,7 +20,8 @@ kms.aws_kms_key.this["events"]: Destruction complete after 1s
 Destroy complete! Resources: 8 destroyed.
 Comprobación por servicio y por etiquetas:
 OK: no queda nada con costo. Las CMK están en espera de borrado, sin cargo.
-Código de salida: 0
+
+Código de salida, anotado aparte: 0
 
 ## Después, consulta de solo lectura del 2026-12-29 04:56:53
 Buckets en la cuenta: 0
