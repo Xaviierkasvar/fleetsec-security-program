@@ -5,9 +5,9 @@ Módulo `modules/security-baseline` y dos entornos: `envs/demo`, completo, que s
 | Comprobación | Resultado | Evidencia |
 |---|---|---|
 | `terraform validate` | Válido | [validate.txt](evidence/validate.txt) |
-| `terraform plan` | 457 recursos por crear, 0 errores | [plan.txt](evidence/plan.txt) · [resumen](evidence/plan-resumen.json) |
-| `terraform test` | 15 pruebas aprobadas | [test.txt](evidence/test.txt) |
-| Pruebas de mutación | 8 violaciones introducidas, 8 detectadas | [test-mutations.txt](evidence/test-mutations.txt) |
+| `terraform plan` | 458 recursos por crear, 0 errores | [plan.txt](evidence/plan.txt) · [resumen](evidence/plan-resumen.json) |
+| `terraform test` | 16 pruebas aprobadas | [test.txt](evidence/test.txt) |
+| Pruebas de mutación | 11 violaciones introducidas, 11 detectadas | [test-mutations.txt](evidence/test-mutations.txt) |
 | Checkov 3.4.18 | 0 fallos. Las omisiones llevan motivo en línea | [checkov.txt](evidence/checkov.txt) · [omisiones](evidence/checkov-resumen.json) |
 | Política propia (22/3389) | 4 variantes inseguras bloqueadas | [test-policy.txt](evidence/test-policy.txt) |
 | Perfil `aws-demo`, `terraform test` | 9 pruebas aprobadas | [test-aws-demo.txt](evidence/test-aws-demo.txt) |
@@ -70,8 +70,8 @@ flowchart LR
 flowchart LR
   CT[CloudTrail multirregión] --> EV[(S3 evidencias<br/>Object Lock COMPLIANCE)]
   FL[VPC Flow Logs] --> EV
-  FL --> CW[CloudWatch Logs]
-  CT --> CW
+  FL --> CF[CloudWatch Logs<br/>consulta]
+  CT --> CW[CloudWatch Logs]
   CW --> AL[17 alarmas] --> SNS[SNS cifrado]
   GD[GuardDuty<br/>17 regiones] -->|HIGH+ e identidad MEDIUM| EB[EventBridge] --> SNS
   CFG[AWS Config<br/>17 regiones] --> CB[(S3 config<br/>sin retención por defecto)]
@@ -98,7 +98,7 @@ flowchart LR
 
 **Cuatro buckets y no uno.** AWS Config [no entrega](https://docs.aws.amazon.com/config/latest/developerguide/manage-delivery-channel) a un bucket con retención por defecto de Object Lock, y los access logs de S3 [tampoco](https://docs.aws.amazon.com/AmazonS3/latest/userguide/enable-server-access-logging.html). Un único bucket inmutable validaría en Terraform y fallaría al operar. CloudTrail y Flow Logs van al inmutable. Los access logs usan SSE-S3 porque los del ALB [no admiten otra opción](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html).
 
-**La capa app no tiene salida a Internet.** No hay NAT ni ruta por defecto, y el endpoint de S3 solo alcanza buckets de la propia cuenta. En el incidente, 10.0.2.45 envió unos 49 GB a un nodo Tor por el puerto 443: aquí no existiría ese camino, ni se podría descargar `docker.io/attacker/exfil`. Coste asumido: los webhooks hacia terceros necesitan un proxy de salida con lista de destinos, que este módulo no incluye.
+**La capa app no tiene salida a Internet.** No hay NAT ni ruta por defecto, y el endpoint de S3 solo alcanza dos destinos: los buckets de la propia cuenta y, únicamente para leer, el bucket de AWS con las capas de ECR. En el incidente, 10.0.2.45 envió unos 49 GB a un nodo Tor por el puerto 443: aquí no existiría ese camino, ni se podría descargar `docker.io/attacker/exfil`. Coste asumido: los webhooks hacia terceros necesitan un proxy de salida con lista de destinos, que este módulo no incluye. Límite: la exfiltración por DNS a través del resolver de la VPC sigue siendo posible. El módulo no incluye Route 53 Resolver DNS Firewall.
 
 **La API no conoce la contraseña de la base de datos.** Se conecta con un token IAM temporal como `fleetsec_app`. El permiso `rds-db:connect` nombra a ese usuario y a ningún otro. Solo la tarea `migrator` recibe la credencial maestra, que RDS genera en Secrets Manager y rota cada 30 días sin Lambda. Los secretos los inyecta el *execution role* al arrancar; el código del contenedor solo dispone del *task role*, que en `migrator` no tiene ningún permiso.
 
@@ -120,17 +120,40 @@ flowchart LR
 | `DefenseEvasion:IAMUser/` | Acciones antiforenses |
 | `Recon:IAMUser/` | Enumeración desde Tor o IP maliciosas |
 
-Las dos reglas no se solapan, así que cada hallazgo avisa una vez. Se limita a identidades para no convertir todo Medium en ruido. `Stealth:IAMUser/CloudTrailLoggingDisabled` y `Policy:IAMUser/RootCredentialUsage` son Low: los cubren las alarmas `trail-tampering` y `root-usage`.
+Las dos reglas no se solapan, así que cada evento genera un solo aviso. Si un hallazgo se repite, GuardDuty envía [eventos posteriores](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings_eventbridge.html), agrupados aquí cada 15 minutos, y cada uno avisa de nuevo. Se limita a identidades para no convertir todo Medium en ruido. `Stealth:IAMUser/CloudTrailLoggingDisabled` y `Policy:IAMUser/RootCredentialUsage` son Low: los cubren las alarmas `trail-tampering` y `root-usage`.
 
 **`ssl=1` y `rds.force_ssl=1`.** El segundo es el que rechaza conexiones sin TLS. La documentación de RDS advierte que algunos parámetros listados no son modificables y no aclara el caso de `ssl`. Si la API lo rechaza al aplicar, `db_manage_ssl_parameter = false` lo retira sin perder la garantía.
 
-**Root sin claves es un control detectivo.** Terraform no puede borrar ni impedir claves de root. Lo vigilan `iam-root-access-key-check`, `root-account-mfa-enabled` y una alarma. La SCP deniega además toda acción de root en las cuentas miembro.
+**Root sin claves es un control detectivo.** Terraform no puede borrar ni impedir claves de root. Lo vigilan `iam-root-access-key-check`, `root-account-mfa-enabled` y una alarma. La SCP deniega además toda acción de root en las cuentas miembro a las que se adjunta. Una tarea que exija root, como cambiar su contraseña, requiere separarla antes.
 
-**La SCP cubre la familia antiforense completa.** En el incidente se bloqueó `DeleteTrail`, pero `StopLogging`, `UpdateTrail` o `PutEventSelectors` consiguen lo mismo. También impide adjuntar `AdministratorAccess`. Las SCP no afectan a la cuenta de administración de la organización.
+**La SCP cubre 30 acciones antiforenses, no solo `DeleteTrail`.** En el incidente se bloqueó esa, pero `StopLogging`, `UpdateTrail` o `PutEventSelectors` consiguen lo mismo. `terraform test` exige esta lista exacta:
+
+| Servicio | Acciones denegadas | Alcance |
+|---|---|---|
+| CloudTrail | `DeleteTrail`, `StopLogging`, `UpdateTrail`, `PutEventSelectors` | Todo |
+| AWS Config | `DeleteConfigurationRecorder`, `StopConfigurationRecorder`, `PutConfigurationRecorder`, `DeleteDeliveryChannel`, `PutDeliveryChannel` | Todo |
+| GuardDuty | `DeleteDetector`, `UpdateDetector`, `DisassociateFromAdministratorAccount`, `DisassociateFromMasterAccount` | Todo |
+| Security Hub | `DisableSecurityHub` | Todo |
+| EC2 | `DeleteFlowLogs` | Todo |
+| KMS | `DisableKey`, `DisableKeyRotation`, `ScheduleKeyDeletion` | Todo |
+| Organizations | `LeaveOrganization` | Todo |
+| CloudWatch Logs | `DeleteLogGroup`, `DeleteLogStream`, `DeleteMetricFilter`, `PutRetentionPolicy` | Grupos del módulo |
+| EventBridge | `DeleteRule`, `DisableRule`, `RemoveTargets` | Reglas de GuardDuty del módulo |
+| CloudWatch | `DeleteAlarms`, `DisableAlarmActions` | Alarmas del módulo |
+| SNS | `DeleteTopic`, `Unsubscribe` | Tema de alertas |
+
+- **Por qué KMS y Organizations.** Object Lock impide borrar las evidencias, pero sin su CMK serían ilegibles. Salir de la organización retira la SCP.
+- **Por qué cuatro servicios van acotados.** Otras aplicaciones y el autoescalado borran sus propios grupos, reglas y alarmas. Los grupos `/aws/...` que crean RDS y ECS por su cuenta quedan fuera. El alcance sale del prefijo `fleetsec-<entorno>`: una cuenta con otro prefijo solo recibe las filas «Todo».
+- **Quién queda exento.** Solo los roles de `security_admin_role_arns`. Uno de ellos debe aplicar este módulo, porque crear el trail y el grabador usa acciones denegadas. El rol de respuesta no lo está ni lo necesita: el playbook no usa ninguna de estas 30 acciones.
+- **Qué no cubre.** `kms:PutKeyPolicy`, porque la contención la necesita. Tampoco reescribir una regla, alarma o filtro con `PutRule`, `PutMetricAlarm` o `PutMetricFilter`, silenciar hallazgos con `guardduty:CreateFilter` ni borrar objetos de los buckets `config` y `access-logs`, que no tienen Object Lock.
+
+La SCP también impide adjuntar `AdministratorAccess`, salvo a los roles exentos, y lanzar instancias sin IMDSv2. No impide una política propia con los mismos permisos ni `CreateLoginProfile`: eso se detecta con la alarma `iam-changes`, no se bloquea. Ocupa menos de los [10.240 caracteres](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_reference_limits.html) que admite AWS, y una prueba lo comprueba.
+
+**Una SCP sin destino no protege nada.** `scp_target_ids` indica las OU o cuentas. `envs/demo` usa una OU ficticia, y una prueba falla si el plan no contiene el adjunto. Las SCP no afectan a la cuenta de administración de la organización.
 
 **Rotación de contraseñas a 90 días.** Se cumple porque la pide el escenario. CIS ya no lo incluye en v1.4.
 
-**Object Lock COMPLIANCE es irreversible.** Durante `object_lock_days` nadie puede borrar esos objetos, tampoco root. La variable solo acepta entre 90 y 3650 días. Para probar en una cuenta real, usar una desechable.
+**Object Lock COMPLIANCE es irreversible.** Durante `object_lock_days` nadie puede borrar esos objetos, tampoco root. La variable acepta entre 90 y 3650 días. La única excepción es `allow_short_object_lock`, que admite desde 1 día y exige `ephemeral_environment`: la usa `envs/aws-demo`. Para probar en una cuenta real, usar una desechable.
 
 ## WAF
 
@@ -178,7 +201,7 @@ El rate limit del WAF frena volumen. El *credential stuffing* lento lo frena el 
 
 Criterio para pasar de COUNT a BLOCK: revisar en los registros las coincidencias de la regla y confirmar que ninguna corresponde a tráfico legítimo.
 
-Los registros del WAF omiten `Authorization`, `Cookie`, la cabecera secreta y la *query string*, que en `/drivers/search` lleva nombres de personas.
+Los registros del WAF omiten `Authorization`, `Cookie`, la cabecera secreta y la *query string*, que en `/drivers/search` lleva nombres de personas. Los access logs del ALB no permiten omitirla: [guardan la URL completa](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-access-logs.html), así que el bucket `access-logs` contiene datos personales.
 
 ### Geo-restricción y usuarios con VPN
 
@@ -220,7 +243,7 @@ Para personal que viaja, la vía es la VPN corporativa con salida en un país pe
 
 RDS y Valkey siguen siendo Multi-AZ, con cifrado y TLS obligatorio.
 
-**Lo que esta demostración no prueba:** los servicios de la segunda fila. Además, IAM registra sus eventos en `us-east-1`, así que con el trail de una región las alarmas `iam-changes` y las de root en servicios globales no se disparan.
+**Lo que esta demostración no prueba:** los servicios de las dos primeras filas ni la entrega de Flow Logs a S3, que no se comprobó. Además, IAM registra sus eventos en `us-east-1`, así que con el trail de una región las alarmas `iam-changes` y las de root en servicios globales no se disparan.
 
 ### Preparación
 
@@ -309,11 +332,11 @@ Un plan sin cuenta demuestra que la configuración es coherente, no que AWS la a
 
 - Cuotas, nombres de bucket ya ocupados y permisos de quien aplica.
 - Si RDS admite `ssl` en el parameter group.
-- La entrega de Flow Logs al bucket con retención por defecto: no encontré documentación que la confirme ni la niegue.
+- La entrega de Flow Logs al bucket con retención por defecto: no encontré documentación que la confirme ni la niegue. El despliegue del 2026-12-28 creó ese Flow Log, pero no se comprobó si llegaban objetos, y el bucket ya se eliminó. Sigue sin verificar.
 - El puntaje de Security Hub. El objetivo de 80 % **no es verificable sin cuenta**.
-- La SCP, que solo se crea desde la cuenta de administración. En otra cuenta, usar `create_scp = false`.
+- La SCP, que solo se crea desde la cuenta de administración. En otra cuenta, usar `create_scp = false`. `envs/demo` lo planifica todo en una sola cuenta de ejemplo. En una organización real, la SCP se aplica desde administración y el resto en una cuenta miembro de la OU: en la de administración, el trail quedaría sin esta protección.
 - `aws_iam_service_linked_role` de Config: si ya existe en la cuenta, usar `create_config_service_linked_role = false`.
-- `cloudfront_prefix_list_id`, dominio, certificado y digest de imagen son valores de ejemplo.
+- `cloudfront_prefix_list_id`, dominio, certificado, digest de imagen, OU de la SCP y rol exento son valores de ejemplo.
 
 Fuera del módulo queda el proxy de salida para webhooks: por eso `WEBHOOK_ALLOWED_HOSTS` va vacío en ECS.
 

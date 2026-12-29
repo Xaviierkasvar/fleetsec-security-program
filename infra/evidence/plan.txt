@@ -1,5 +1,5 @@
-module.security_baseline.module.cache.ephemeral.random_password.token: Opening...
 module.security_baseline.module.compute.ephemeral.random_password.jwt: Opening...
+module.security_baseline.module.cache.ephemeral.random_password.token: Opening...
 module.security_baseline.module.cache.ephemeral.random_password.token: Opening complete after 0s
 module.security_baseline.module.compute.ephemeral.random_password.jwt: Opening complete after 0s
 module.security_baseline.module.compute.ephemeral.random_password.jwt: Closing...
@@ -5709,14 +5709,19 @@ Terraform will perform the following actions:
                           + "cloudtrail:PutEventSelectors",
                           + "config:DeleteConfigurationRecorder",
                           + "config:DeleteDeliveryChannel",
+                          + "config:PutConfigurationRecorder",
+                          + "config:PutDeliveryChannel",
                           + "config:StopConfigurationRecorder",
                           + "guardduty:DeleteDetector",
                           + "guardduty:DisassociateFromAdministratorAccount",
+                          + "guardduty:DisassociateFromMasterAccount",
                           + "guardduty:UpdateDetector",
                           + "securityhub:DisableSecurityHub",
                           + "ec2:DeleteFlowLogs",
+                          + "kms:DisableKey",
                           + "kms:DisableKeyRotation",
                           + "kms:ScheduleKeyDeletion",
+                          + "organizations:LeaveOrganization",
                         ]
                       + Condition = {
                           + ArnNotLike = {
@@ -5728,6 +5733,37 @@ Terraform will perform the following actions:
                       + Effect    = "Deny"
                       + Resource  = "*"
                       + Sid       = "ProtectLoggingAndDetection"
+                    },
+                  + {
+                      + Action    = [
+                          + "logs:DeleteLogGroup",
+                          + "logs:DeleteLogStream",
+                          + "logs:DeleteMetricFilter",
+                          + "logs:PutRetentionPolicy",
+                          + "events:DeleteRule",
+                          + "events:DisableRule",
+                          + "events:RemoveTargets",
+                          + "cloudwatch:DeleteAlarms",
+                          + "cloudwatch:DisableAlarmActions",
+                          + "sns:DeleteTopic",
+                          + "sns:Unsubscribe",
+                        ]
+                      + Condition = {
+                          + ArnNotLike = {
+                              + "aws:PrincipalArn" = [
+                                  + "arn:aws:iam::123456789012:role/fleetsec-security-admin",
+                                ]
+                            }
+                        }
+                      + Effect    = "Deny"
+                      + Resource  = [
+                          + "arn:aws:logs:*:*:log-group:/fleetsec-demo/*",
+                          + "arn:aws:logs:*:*:log-group:aws-waf-logs-fleetsec-demo-*",
+                          + "arn:aws:events:*:*:rule/fleetsec-demo-guardduty-*",
+                          + "arn:aws:cloudwatch:*:*:alarm:fleetsec-demo-*",
+                          + "arn:aws:sns:*:*:fleetsec-demo-security-alerts",
+                        ]
+                      + Sid       = "ProtectSecurityLogsAndAlerts"
                     },
                   + {
                       + Action    = "*"
@@ -5784,6 +5820,13 @@ Terraform will perform the following actions:
           + "Project"     = "FleetSec"
         }
       + type        = "SERVICE_CONTROL_POLICY"
+    }
+
+  # module.security_baseline.module.iam.aws_organizations_policy_attachment.guardrails["ou-examplerootid111-exampleouid111"] will be created
+  + resource "aws_organizations_policy_attachment" "guardrails" {
+      + id        = (known after apply)
+      + policy_id = (known after apply)
+      + target_id = "ou-examplerootid111-exampleouid111"
     }
 
   # module.security_baseline.module.kms.aws_kms_alias.this["cache"] will be created
@@ -9913,4 +9956,4 @@ Terraform will perform the following actions:
         }
     }
 
-Plan: 457 to add, 0 to change, 0 to destroy.
+Plan: 458 to add, 0 to change, 0 to destroy.

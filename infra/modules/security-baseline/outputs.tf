@@ -43,3 +43,8 @@ output "migration" {
     security_groups = [module.network.security_group_ids["app"]]
   }
 }
+
+output "scp_target_ids" {
+  description = "OU o cuentas con la SCP adjunta. Vacío: la SCP existe pero no protege nada."
+  value       = module.iam.scp_target_ids
+}

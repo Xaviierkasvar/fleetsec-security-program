@@ -26,6 +26,10 @@ tests/inputs.tftest.hcl... in progress
   run "rechaza_lista_de_amenazas_mal_formada"... pass
 tests/inputs.tftest.hcl... tearing down
 tests/inputs.tftest.hcl... pass
+tests/organization.tftest.hcl... in progress
+  run "scp_adjunta"... pass
+tests/organization.tftest.hcl... tearing down
+tests/organization.tftest.hcl... pass
 
-Success! 15 passed, 0 failed.
+Success! 16 passed, 0 failed.
 [código de salida: 0]

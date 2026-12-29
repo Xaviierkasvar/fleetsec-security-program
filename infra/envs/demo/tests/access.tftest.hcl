@@ -103,7 +103,7 @@ run "iam" {
   variables {
     regions                  = ["us-east-1", "eu-west-1"]
     create_scp               = true
-    scp_target_ids           = []
+    scp_target_ids           = ["ou-examplerootid111-exampleouid111", "210987654321"]
     security_admin_role_arns = ["arn:aws:iam::123456789012:role/admin"]
   }
 
@@ -125,6 +125,58 @@ run "iam" {
       flatten([for s in jsondecode(aws_organizations_policy.guardrails[0].content).Statement : s.Action if s.Effect == "Deny"])
     )) == 0
     error_message = "La SCP no cubre todas las acciones contra CloudTrail."
+  }
+  assert {
+    # Lista completa y exacta: es la que publica infra/README.md.
+    condition = toset(flatten([
+      for s in jsondecode(aws_organizations_policy.guardrails[0].content).Statement : s.Action if startswith(s.Sid, "Protect")
+      ])) == toset([
+      "cloudtrail:DeleteTrail", "cloudtrail:StopLogging", "cloudtrail:UpdateTrail", "cloudtrail:PutEventSelectors",
+      "config:DeleteConfigurationRecorder", "config:DeleteDeliveryChannel", "config:StopConfigurationRecorder",
+      "config:PutConfigurationRecorder", "config:PutDeliveryChannel",
+      "guardduty:DeleteDetector", "guardduty:UpdateDetector",
+      "guardduty:DisassociateFromAdministratorAccount", "guardduty:DisassociateFromMasterAccount",
+      "securityhub:DisableSecurityHub", "ec2:DeleteFlowLogs",
+      "kms:DisableKey", "kms:DisableKeyRotation", "kms:ScheduleKeyDeletion",
+      "organizations:LeaveOrganization",
+      "logs:DeleteLogGroup", "logs:DeleteLogStream", "logs:DeleteMetricFilter", "logs:PutRetentionPolicy",
+      "events:DeleteRule", "events:DisableRule", "events:RemoveTargets",
+      "cloudwatch:DeleteAlarms", "cloudwatch:DisableAlarmActions",
+      "sns:DeleteTopic", "sns:Unsubscribe",
+    ])
+    error_message = "La lista de acciones antiforenses de la SCP no es la documentada."
+  }
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_organizations_policy.guardrails[0].content).Statement :
+      try(tolist(s.Condition.ArnNotLike["aws:PrincipalArn"]) == tolist(var.security_admin_role_arns), false) if startswith(s.Sid, "Protect")
+    ])
+    error_message = "La SCP no exime al rol de seguridad."
+  }
+  assert {
+    # Fuera de los recursos del módulo, cada equipo gestiona sus registros y alarmas.
+    condition = alltrue(flatten([
+      for s in jsondecode(aws_organizations_policy.guardrails[0].content).Statement : [
+        for r in s.Resource : strcontains(r, var.name_prefix)
+      ] if s.Sid == "ProtectSecurityLogsAndAlerts"
+    ]))
+    error_message = "La SCP bloquea registros o alarmas ajenos al módulo."
+  }
+  assert {
+    # Las usa el playbook de ir/ con un rol que no está exento.
+    condition = length(setintersection(
+      ["kms:PutKeyPolicy", "iam:AttachUserPolicy", "iam:PutUserPolicy", "s3:PutBucketPolicy", "ec2:CreateSnapshots"],
+      flatten([for s in jsondecode(aws_organizations_policy.guardrails[0].content).Statement : s.Action if startswith(s.Sid, "Protect")])
+    )) == 0
+    error_message = "La SCP bloquea la contención del incidente."
+  }
+  assert {
+    condition     = length(aws_organizations_policy.guardrails[0].content) <= 10240
+    error_message = "La SCP supera los 10.240 caracteres que admite AWS Organizations."
+  }
+  assert {
+    condition     = toset([for a in aws_organizations_policy_attachment.guardrails : a.target_id]) == toset(var.scp_target_ids)
+    error_message = "La SCP no se adjunta a todos sus destinos."
   }
 }
 
