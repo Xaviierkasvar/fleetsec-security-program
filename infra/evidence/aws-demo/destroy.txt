@@ -1,0 +1,34 @@
+Segunda pasada de `aws-demo.sh down` en us-east-2. Horas en UTC. Cuenta, nombre completo del bucket e ID de las claves omitidos.
+
+## Antes, 2026-12-29 04:55:06
+Bucket de evidencias: 172 versiones, 0 marcadores de borrado
+Último objeto escrito: 2026-12-28T04:50:19. Retención COMPLIANCE de ese objeto: hasta 2026-12-29T04:50:18
+Claves propias (CMK): 7, en estado Enabled
+Estado de Terraform: 7 aws_kms_key y 1 aws_s3_bucket
+
+## Salida del script, extracto
+Plan: 0 to add, 0 to change, 8 to destroy.
+storage.aws_s3_bucket.this["evidence"]: Destruction complete after 3s
+kms.aws_kms_key.this["rds"]: Destruction complete after 1s
+kms.aws_kms_key.this["secrets"]: Destruction complete after 1s
+kms.aws_kms_key.this["cache"]: Destruction complete after 1s
+kms.aws_kms_key.this["s3"]: Destruction complete after 1s
+kms.aws_kms_key.this["ecs"]: Destruction complete after 1s
+kms.aws_kms_key.this["logs"]: Destruction complete after 1s
+kms.aws_kms_key.this["events"]: Destruction complete after 1s
+Destroy complete! Resources: 8 destroyed.
+Comprobación por servicio y por etiquetas:
+OK: no queda nada con costo. Las CMK están en espera de borrado, sin cargo.
+Código de salida: 0
+
+## Después, consulta de solo lectura del 2026-12-29 04:56:53
+Buckets en la cuenta: 0
+fleetsec-aws-demo cache: PendingDeletion, borrado 2027-01-05T04:55:39.175000+00:00
+fleetsec-aws-demo ecs: PendingDeletion, borrado 2027-01-05T04:55:39.187000+00:00
+fleetsec-aws-demo events: PendingDeletion, borrado 2027-01-05T04:55:39.179000+00:00
+fleetsec-aws-demo logs: PendingDeletion, borrado 2027-01-05T04:55:39.167000+00:00
+fleetsec-aws-demo rds: PendingDeletion, borrado 2027-01-05T04:55:39.178000+00:00
+fleetsec-aws-demo s3: PendingDeletion, borrado 2027-01-05T04:55:39.177000+00:00
+fleetsec-aws-demo secrets: PendingDeletion, borrado 2027-01-05T04:55:39.171000+00:00
+Instancias EC2: 0 · NAT: 0 · ALB: 0 · RDS: 0
+Recursos en el estado de Terraform: 0
