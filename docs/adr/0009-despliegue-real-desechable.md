@@ -19,4 +19,4 @@ Un segundo entorno, `infra/envs/aws-demo`, usa el mismo módulo con interruptore
 
 - Se prueban de verdad red, cifrado, identidad, WAF regional, registro, cómputo y datos. Lo bloqueado por la cuenta sigue validado solo en el plan.
 - El despliegue halló dos fallos que las pruebas locales no podían ver: la conexión en frío con identidad IAM y paquetes vulnerables en la imagen.
-- El módulo gana interruptores que hay que mantener. `collect-evidence.sh` falla si `envs/demo` deja de tener sus 457 recursos.
+- El módulo gana interruptores que hay que mantener. `collect-evidence.sh` falla si `envs/demo` deja de tener sus 458 recursos.

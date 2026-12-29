@@ -25,7 +25,7 @@ El repositorio contiene una API segura, su gemela vulnerable, un pipeline que bl
 |---|---|---|---|
 | 01 | Pipeline DevSecOps | Todos los controles activos y obligatorios para fusionar. La ejecución más larga hasta el 2026-12-28 duró 4 min 7 s, con un límite de 15. ZAP cubre 12 de 12 operaciones | [security/](security/README.md) |
 | 02 | VAPT y remediación | 10 de 10 tipos explotados y corregidos, cada uno con prueba de ataque y de uso legítimo | [Informe en PDF](docs/vapt/informe-vapt.pdf) · [lab/](lab/README.md) |
-| 03 | Hardening de AWS | Plan de 457 recursos sin errores. Checkov: 420 aprobados, 0 fallos y 100 omisiones con motivo. Una versión reducida, de 206 recursos, se desplegó en AWS, se verificó y [se eliminó](infra/evidence/aws-demo/destroy.txt). Sus siete claves están en espera de borrado, sin costo, hasta el 2027-01-05 | [infra/](infra/README.md) |
+| 03 | Hardening de AWS | Plan de 458 recursos sin errores. Checkov: 420 aprobados, 0 fallos y 100 omisiones con motivo. Una versión reducida, de 206 recursos, se desplegó en AWS, se verificó y [se eliminó](infra/evidence/aws-demo/destroy.txt). Sus siete claves están en espera de borrado, sin costo, hasta el 2027-01-05 | [infra/](infra/README.md) |
 | 04 | Detección y respuesta | 5 reglas Sigma ejecutadas contra eventos de prueba y playbook ensayado en un AWS simulado: 37 comprobaciones ejecutadas y 5 solo de sintaxis | [detection/](detection/README.md) · [ir/](ir/README.md) |
 | 05 | Documentación | Este README, 9 ADR y la [bitácora de IA](docs/ia/bitacora.md) | [docs/](docs/) |
 | Bonus | Entorno en un comando | `make up` levanta la API segura y el laboratorio | [Puesta en marcha](#puesta-en-marcha) |
@@ -161,10 +161,10 @@ flowchart TB
     CF[CloudFront y WAF] --> ALB[ALB y WAF]
     ALB --> APP["API en ECS<br/>sin salida a Internet"]
     APP -->|"TLS y token IAM"| DB[(RDS cifrada)]
-    APP -->|"endpoint privado"| ST[(S3 cifrado, sin acceso público)]
+    APP -.->|"endpoint privado, aún sin permisos"| ST[(S3 cifrado, sin acceso público)]
   end
   subgraph DET[Detección y respuesta]
-    LOG["CloudTrail y Flow Logs<br/>inmutables"] --> AL[Alarmas y reglas Sigma]
+    LOG["CloudTrail y Flow Logs<br/>en bucket inmutable"] --> AL["Alarmas y reglas Sigma<br/>sobre CloudTrail"]
     GD2["GuardDuty HIGH+<br/>e identidad MEDIUM"] --> AL
     AL --> PB[Avisos por SNS y playbook ensayado]
   end
@@ -179,7 +179,7 @@ El detalle de red, cifrado y registro está en los [diagramas de infraestructura
 | Código | Sin programa de seguridad maduro | Ningún cambio llega a `main` con un control en rojo | Una segunda persona que revise |
 | Identidad | En 22 minutos, `svc-monitoring` tenía permisos totales | Roles mínimos y SCP que impide adjuntar `AdministratorAccess` | MFA obligatorio e IAM Identity Center |
 | Salida de datos | 49 GB hacia Tor desde un host interno | Capa de aplicación sin ruta a Internet | DNS Firewall; proxy de salida si se activan los webhooks |
-| Registros | Se bloqueó `DeleteTrail`, pero no consta el resto | Copia inmutable y SCP para toda la familia antiforense | Un SIEM que ejecute las reglas Sigma |
+| Registros | Se bloqueó `DeleteTrail`, pero no consta el resto | Copia inmutable y SCP contra 30 acciones antiforenses | Un SIEM que ejecute las reglas Sigma |
 | Alertas | El hallazgo de GuardDuty tardó dos horas en llegar al equipo. Un proveedor había avisado 48 horas antes | Avisos también para hallazgos de identidad MEDIUM | Una guardia que los atienda |
 | Datos personales | Sin confirmar qué datos se expusieron | Cifrado con clave propia y registros con los datos personales enmascarados | Clasificación, retención y aviso a la SIC |
 
@@ -194,8 +194,8 @@ Doce controles representativos. La [tabla completa](infra/compliance.md) tiene 3
 | Control | CIS AWS v1.4 | ISO 27001:2022 | Ley 1581 | Estado |
 |---|---|---|---|---|
 | Contraseñas de 14 caracteres | 1.8 | A.5.17 | Art. 4(g), 17(d) | PASS |
-| Roles sin comodines ni AdministratorAccess | 1.16 | A.5.15, A.8.2 | Art. 4(f), 4(h) | PASS |
-| S3 cifrado con clave propia | 2.1.1 | A.8.24 | Art. 4(g), 17(d) | PASS |
+| Roles ECS sin comodines ni AdministratorAccess | 1.16 | A.5.15, A.8.2 | Art. 4(f), 4(h) | PASS |
+| S3 cifrado con clave propia, salvo los access logs | 2.1.1 | A.8.24 | Art. 4(g), 17(d) | PASS |
 | S3 sin acceso público | 2.1.5 | A.5.15, A.8.3 | Art. 4(f) | PASS |
 | RDS cifrada con clave propia | 2.3.1 | A.8.24 | Art. 4(g), 17(d) | PASS |
 | CloudTrail en todas las regiones | 3.1 | A.8.15 | Art. 17(d) | PASS |
@@ -278,6 +278,7 @@ Le delego borradores, pruebas, búsqueda de fallos y tareas repetitivas, con tre
 
 - **Break-glass** no tiene prueba de principio a fin, porque faltan dos personas distintas de quien lo solicita.
 - **GuardDuty, Security Hub, Access Analyzer, SCP, CloudFront con su WAF y la multirregión** solo están validados en el plan: la cuenta de AWS utilizada no admite esa configuración.
+- **Entrega de Flow Logs al bucket inmutable:** no se comprobó en el despliegue real.
 - **VirusTotal, AbuseIPDB y la API de Shodan** no se consultaron: requieren claves. La IP se enriqueció con RIPEstat, Onionoo, OTX, la lista de salidas de Tor y Shodan InternetDB.
 - **Imagen de contenedor:** un HIGH sin corrección publicada se informa y no bloquea. Es una [desviación declarada](security/README.md#equivalencia-de-severidades).
 - **Archivos del propio pipeline:** un PR que cambie `.github/` puede alterar sus controles. Lo cubre la revisión de un dueño del código, que hoy no es independiente.
