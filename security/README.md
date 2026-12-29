@@ -71,6 +71,8 @@ Trivy clasifica los paquetes de Debian con la severidad que les da Debian, y otr
 
 `jwt-algoritmos-no-fijos`, `sql-interpolado`, `pii-en-logs` y `xml-inseguro`, cada una con casos positivos y negativos. El ruleset público se fija por commit en `semgrep/ruleset.lock` y se descarga al ejecutar, porque su licencia limita la redistribución. Dependabot no lo actualiza: hay que hacerlo a mano.
 
+**Alcance.** Semgrep analiza `app/`, los gates y los scripts de `infra/` y `ir/`. Quedan fuera las pruebas y los PoC de `lab/exploits/`, que construyen ataques a propósito, y `lab/vulnerable/`, que se analiza aparte en `sast-lab`. `sca` tampoco incluye `lab/`.
+
 SAST no ve todas las fallas del laboratorio. `lab-expected.yaml` declara siete que no detecta, el motivo y qué control las cubre.
 
 ## Supresiones
@@ -87,7 +89,7 @@ Para saltar un gate con urgencia, ver [break-glass](break-glass/README.md).
 
 ## DAST
 
-ZAP escanea la misma imagen que analiza `image`, levantada con Compose en el runner. El token se obtiene con un login real, se enmascara y llega a ZAP por una variable de entorno; si apareciera en un informe, el job falla y lo borra.
+El entorno de staging es efímero: ZAP escanea la misma imagen que analiza `image`, levantada con Compose en el runner junto a PostgreSQL y Redis, y destruida al terminar. El token se obtiene con un login real, se enmascara y llega a ZAP por una variable de entorno; si apareciera en un informe, el job falla y lo borra.
 
 - **Usuario:** administrador, el único rol que llega a todas las operaciones. Los accesos entre usuarios los cubren las pruebas, no ZAP.
 - **Cobertura:** sale del access log de la aplicación, no de las URL que ZAP conoce. Una operación cuenta si recibió una petición desde la IP de ZAP y la respuesta no fue solo 429, ni 401 o 403 en rutas autenticadas.
@@ -102,7 +104,7 @@ ZAP escanea la misma imagen que analiza `image`, levantada con Compose en el run
 - En un PR, los scripts, las reglas, las supresiones y las solicitudes de break-glass salen de `main`. Las pruebas de los gates y de las reglas, y `sast-lab`, usan la versión del PR, en jobs sin ningún otro gate y sin compartir caché con ellos.
 - `dast` toma de `main` también Compose y las contraseñas de prueba: del PR solo ejecuta la imagen, en su contenedor. Una variable, un servicio o un cambio de `app/db-init` se fusionan antes que el código que los necesita.
 - Las cachés quedan fuera del repositorio. Se rechaza todo archivo en `.main` o `reports/`, con los que un PR podría aportar una base de vulnerabilidades falsa u ocultar código.
-- **Límites de Gitleaks:** no revisa mensajes de commit, archivos en UTF-16, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Tampoco reconoce una clave JWT sin comillas y de baja entropía.
+- **Límites de Gitleaks:** no revisa mensajes de commit, archivos en UTF-16, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Las contraseñas de BD y claves JWT sin comillas solo se reconocen por su nombre en archivos de configuración (`.env`, YAML, Dockerfile y similares) y con 8 caracteres o más; en otros archivos depende de la entropía.
 - **Límite:** el archivo del workflow sí es el del PR, así que un cambio en `.github/` puede saltarse los gates. También salen del PR los scripts y la política de Checkov de `infra/`. Lo cubre la revisión obligatoria de CODEOWNERS, que solo es independiente si la hace otra persona.
 
 ### Cambiar el pipeline
@@ -134,7 +136,7 @@ El ruleset también exige resolver los hilos de revisión y retira las aprobacio
 ## Rendimiento
 
 - Los jobs independientes corren en paralelo y un push nuevo cancela el análisis anterior del PR.
-- En un PR, Semgrep analiza solo los archivos modificados de `app/`; al trabajar archivo a archivo, el resultado sobre ellos es el mismo. `iac`, `build`, `image`, `dast`, `tests` y `sast-lab` se omiten si no cambió lo que analizan.
+- En un PR, Semgrep analiza solo los archivos modificados de su alcance; al trabajar archivo a archivo, el resultado sobre ellos es el mismo. `iac`, `build`, `image`, `dast`, `tests` y `sast-lab` se omiten si no cambió lo que analizan.
 - En `main`, a diario y cuando cambia `.github/` o `security/`, se ejecuta todo.
 - Se guardan en caché los proveedores de Terraform y las capas de la imagen. La base de Trivy, el ruleset de Semgrep y los paquetes de uv se descargan siempre: un job con código del PR podría escribir en su caché y alterar el gate que la restaura.
 

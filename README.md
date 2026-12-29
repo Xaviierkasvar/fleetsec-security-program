@@ -72,9 +72,10 @@ Linux, o WSL 2 en Windows. No hace falta cuenta de AWS.
 ```bash
 git clone https://github.com/Xaviierkasvar/fleetsec-security-program.git
 cd fleetsec-security-program
-make env   # crea .env con contraseñas aleatorias; no hay que editar nada
-make up    # construye y levanta todo; termina cuando está sano
+make up   # crea .env con contraseñas aleatorias, construye y levanta todo
 ```
+
+Termina cuando todo está sano. No hay que editar nada: si `.env` ya existe, lo conserva.
 
 | Servicio | Dirección |
 |---|---|
@@ -103,7 +104,7 @@ Los dos N/A atacan rutas que solo existen en el laboratorio. Cada ejecución act
 
 ### Ejecutar los controles
 
-Con el entorno detenido (`make down`), porque ZAP usa la misma red:
+Cada comando crea sus propios contenedores; no hace falta detener el entorno:
 
 | Comando | Qué hace |
 |---|---|
@@ -111,7 +112,7 @@ Con el entorno detenido (`make down`), porque ZAP usa la misma red:
 | `make test` | Pruebas de la API contra PostgreSQL y Redis reales |
 | `make secrets` | Gitleaks sobre el historial y el árbol |
 | `make gates` | Pruebas del pipeline, supresiones e imágenes sin versión fija |
-| `make semgrep` | Análisis de `app/`, y comprobación de que las reglas detectan los fallos de `lab/` |
+| `make semgrep` | Análisis de `app/` y de los scripts propios, y comprobación de que las reglas detectan los fallos de `lab/` |
 | `make sca` | Vulnerabilidades en dependencias |
 | `make dast` | ZAP con sesión de administrador |
 | `make iac` | Terraform, sus pruebas y Checkov |
@@ -180,7 +181,7 @@ El detalle de red, cifrado y registro está en los [diagramas de infraestructura
 | Salida de datos | 49 GB hacia Tor desde un host interno | Capa de aplicación sin ruta a Internet | DNS Firewall; proxy de salida si se activan los webhooks |
 | Registros | Se bloqueó `DeleteTrail`, pero no consta el resto | Copia inmutable y SCP para toda la familia antiforense | Un SIEM que ejecute las reglas Sigma |
 | Alertas | El hallazgo de GuardDuty tardó dos horas en llegar al equipo. Un proveedor había avisado 48 horas antes | Avisos también para hallazgos de identidad MEDIUM | Una guardia que los atienda |
-| Datos personales | Sin confirmar qué datos se expusieron | Cifrado con clave propia y registros sin datos personales | Clasificación, retención y aviso a la SIC |
+| Datos personales | Sin confirmar qué datos se expusieron | Cifrado con clave propia y registros con los datos personales enmascarados | Clasificación, retención y aviso a la SIC |
 
 La última columna se desarrolla, en su mayor parte, en el [plan de remediación](ir/plan-remediacion.md).
 
@@ -275,7 +276,7 @@ Le delego borradores, pruebas, búsqueda de fallos y tareas repetitivas, con tre
 
 ### Límites conocidos
 
-- **Break-glass** no tiene prueba de principio a fin, por falta de una segunda persona.
+- **Break-glass** no tiene prueba de principio a fin, porque faltan dos personas distintas de quien lo solicita.
 - **GuardDuty, Security Hub, Access Analyzer, SCP, CloudFront con su WAF y la multirregión** solo están validados en el plan: la cuenta de AWS utilizada no admite esa configuración.
 - **VirusTotal, AbuseIPDB y la API de Shodan** no se consultaron: requieren claves. La IP se enriqueció con RIPEstat, Onionoo, OTX, la lista de salidas de Tor y Shodan InternetDB.
 - **Imagen de contenedor:** un HIGH sin corrección publicada se informa y no bloquea. Es una [desviación declarada](security/README.md#equivalencia-de-severidades).
@@ -283,7 +284,7 @@ Le delego borradores, pruebas, búsqueda de fallos y tareas repetitivas, con tre
 
 ### Próximos pasos
 
-1. Incorporar a una segunda persona para las revisiones y probar break-glass.
+1. Incorporar a una segunda persona para las revisiones y a una tercera para probar break-glass, que exige dos aprobadores además del solicitante.
 2. Ejecutar las reglas Sigma en un SIEM y asignar una guardia para las alertas.
 3. Imponer MFA y pasar los usuarios humanos a IAM Identity Center.
 4. Activar GuardDuty, Security Hub y las SCP en una organización real, y medir el puntaje.
