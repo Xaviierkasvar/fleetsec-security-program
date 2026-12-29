@@ -12,9 +12,17 @@ keywords = ["postgres", "mysql", "mongodb", "redis"]
 [[rules]]
 id = "fleetsec-db-password-assignment"
 description = "Contraseña de BD asignada como literal"
-regex = '''(?i)\b(?:db|database|postgres|pg|mysql|rds)_?(?:password|passwd|pwd)\b["']?\s*[:=]\s*["']([^"'\s${}<>]{8,})["']'''
+regex = '''(?i)\b\w*(?:db|database|postgres|pg|mysql|rds)_?(?:password|passwd|pwd)\b["']?\s*[:=]\s*["']([^"'\s${}<>]{8,})["']'''
 secretGroup = 1
 keywords = ["password", "passwd", "pwd"]
+
+[[rules]]
+id = "fleetsec-config-unquoted"
+description = "Contraseña de BD o clave JWT sin comillas en un archivo de configuración"
+path = '''(?i)(?:(?:^|/)\.env[^/]*|(?:^|/)[^/]*dockerfile[^/]*|\.(?:env|ya?ml|properties|conf|cfg|ini|sh|tfvars))$'''
+regex = '''(?im)^[ \t]*(?:-[ \t]*|export[ \t]+|ENV[ \t]+|ARG[ \t]+)?\w*(?:(?:db|database|postgres|pg|mysql|rds)_?(?:password|passwd|pwd)|(?:jwt|signing)_?(?:\w*_)?(?:key|secret))[ \t]*[:=][ \t]*([^"'\s${}<>()\[\]#|&*!][^"'\s${}<>()]{7,})[ \t]*(?:#.*)?$'''
+secretGroup = 1
+keywords = ["password", "passwd", "pwd", "jwt", "signing"]
 
 [[rules]]
 id = "fleetsec-jwt-signing-key"
