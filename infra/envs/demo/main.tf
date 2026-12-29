@@ -49,5 +49,6 @@ module "security_baseline" {
   image_digest              = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
   alert_emails              = ["security@fleetsec.example"]
   security_admin_role_arns  = ["arn:aws:iam::123456789012:role/fleetsec-security-admin"]
+  scp_target_ids            = ["ou-examplerootid111-exampleouid111"]
   threat_intel_content      = file("${path.module}/../../../ir/threat-intel/fleetsec-threat-intel-set.txt")
 }

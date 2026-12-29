@@ -40,6 +40,9 @@ mutate object-lock-governance "$mods/storage/main.tf" 'mode = "COMPLIANCE"' 'mod
 mutate trail-una-region "$mods/logging/main.tf" 'is_multi_region_trail         = var.multi_region' 'is_multi_region_trail         = false' detection.tftest.hcl "CloudTrail debe ser multirregión" & pids+=($!)
 mutate cache-sin-tls "$mods/cache/main.tf" 'transit_encryption_mode    = "required"' 'transit_encryption_mode    = "preferred"' data.tftest.hcl "Valkey admite conexiones sin TLS" & pids+=($!)
 mutate guardduty-solo-high "$mods/detection/main.tf" 'numeric = [">=", 4, "<", 7]' 'numeric = [">=", 7]' detection.tftest.hcl "ConsoleLoginSuccess.B (Medium) no genera aviso" & pids+=($!)
+mutate scp-sin-destino envs/demo/main.tf 'scp_target_ids            = ["ou-examplerootid111-exampleouid111"]' '' organization.tftest.hcl "La SCP no está adjunta a ninguna OU ni cuenta" & pids+=($!)
+mutate scp-sin-adjunto "$mods/iam/main.tf" 'for_each = var.create_scp ? var.scp_target_ids : []' 'for_each = toset([])' organization.tftest.hcl "La SCP no está adjunta a ninguna OU ni cuenta" & pids+=($!)
+mutate scp-sin-disablekey "$mods/iam/main.tf" '"kms:DisableKey",' '' access.tftest.hcl "La lista de acciones antiforenses de la SCP no es la documentada" & pids+=($!)
 
 rc=0
 for p in "${pids[@]}"; do wait "$p" || rc=1; done

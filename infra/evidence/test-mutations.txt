@@ -1,10 +1,13 @@
 $ infra/scripts/test-mutations.sh
-OK    kms-sin-rotacion
 OK    rds-publico
+OK    kms-sin-rotacion
+OK    iam-comodin
+OK    cache-sin-tls
 OK    object-lock-governance
 OK    sg-abierto
-OK    cache-sin-tls
-OK    iam-comodin
-OK    trail-una-region
+OK    scp-sin-disablekey
+OK    scp-sin-adjunto
+OK    scp-sin-destino
 OK    guardduty-solo-high
+OK    trail-una-region
 [código de salida: 0]

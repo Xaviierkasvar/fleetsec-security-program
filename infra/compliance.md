@@ -13,9 +13,9 @@ Los números de CIS v1.4 se contrastaron con el [catálogo v1.4 de Prowler](http
 | 1 | Contraseñas de 14 caracteres | 1.8 | A.5.17 | Art. 4(g), 17(d) | PASS | test `iam` |
 | 2 | Sin reutilizar las últimas 24 contraseñas | 1.9 | A.5.17 | Art. 4(g) | PASS | test `iam` |
 | 3 | Rotación de contraseñas a 90 días | Retirado antes de v1.4 | A.5.17 | Art. 4(g) | PASS | test `iam` |
-| 4 | Roles sin comodines ni AdministratorAccess | 1.16 | A.5.15, A.8.2 | Art. 4(f), 4(h) | PASS | test `compute`, mutación `iam-comodin` |
+| 4 | Roles ECS sin comodines en las acciones ni AdministratorAccess | 1.16 | A.5.15, A.8.2 | Art. 4(f), 4(h) | PASS | test `compute`, mutación `iam-comodin`, plan |
 | 5 | Access Analyzer en todas las regiones | 1.20 | A.5.18 | Art. 4(f) | PASS | plan |
-| 6 | S3 cifrado con CMK | 2.1.1 | A.8.24 | Art. 4(g), 17(d) | PASS | test `storage` |
+| 6 | S3 cifrado con CMK, salvo `access-logs`, que solo admite SSE-S3 | 2.1.1 | A.8.24 | Art. 4(g), 17(d) | PASS | test `storage` |
 | 7 | S3 rechaza tráfico sin TLS | 2.1.2 | A.8.24 | Art. 4(g) | PASS | test `storage` |
 | 8 | S3 sin acceso público, en cuenta y en bucket | 2.1.5 | A.5.15, A.8.3 | Art. 4(f) | PASS | test `storage` |
 | 9 | Cifrado EBS por defecto | 2.2.1 | A.8.24 | Art. 4(g) | PASS | plan |
@@ -28,7 +28,7 @@ Los números de CIS v1.4 se contrastaron con el [catálogo v1.4 de Prowler](http
 | 16 | CloudTrail cifrado con CMK | 3.7 | A.8.24 | Art. 4(g) | PASS | test `logging` |
 | 17 | Rotación anual de CMK | 3.8 | A.8.24 | Art. 4(g) | PASS | test `kms`, mutación `kms-sin-rotacion` |
 | 18 | VPC Flow Logs | 3.9 | A.8.15, A.8.20 | Art. 17(d) | PASS | test `network` |
-| 19 | Registro de lecturas y escrituras de objetos S3 | 3.10, 3.11 | A.8.15 | Art. 4(f), 17(n) | PASS | test `logging` |
+| 19 | Registro de lecturas y escrituras de objetos en el bucket de datos | 3.10, 3.11 | A.8.15 | Art. 4(f), 17(n) | PASS | test `logging` |
 | 20 | Alarmas: root, IAM, CloudTrail, CMK, SG | 4.3, 4.4, 4.5, 4.7, 4.10 | A.8.16 | Art. 17(n) | PASS | test `logging` |
 | 21 | Resto de alarmas de la sección 4 | 4.1, 4.2, 4.6, 4.8, 4.9, 4.11 a 4.15 | A.8.16 | Art. 17(n) | PASS | plan |
 | 22 | NACL sin 22 ni 3389 desde Internet, en la capa data | 5.1 | A.8.20, A.8.22 | Art. 4(g) | PASS | test `network` |

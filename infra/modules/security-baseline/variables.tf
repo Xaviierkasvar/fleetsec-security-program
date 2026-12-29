@@ -229,7 +229,7 @@ variable "create_scp" {
 }
 
 variable "scp_target_ids" {
-  description = "OU o cuentas a las que se adjunta la SCP."
+  description = "OU o cuentas a las que se adjunta la SCP. Sin destino, la SCP se crea pero no protege nada."
   type        = set(string)
   default     = []
 }

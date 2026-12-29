@@ -408,7 +408,7 @@ resource "aws_vpc_endpoint" "s3" {
   })
 }
 
-# --- Flow Logs: S3 para conservación, CloudWatch para consulta y alarmas ---
+# --- Flow Logs: S3 para conservación, CloudWatch para consulta ---
 
 resource "aws_flow_log" "s3" {
   vpc_id                   = aws_vpc.this.id

@@ -35,7 +35,7 @@ resource "aws_ebs_encryption_by_default" "this" {
 }
 
 # SCP: se aplica desde la cuenta de administración de la organización.
-# Bloquea la familia completa de acciones antiforenses, no solo DeleteTrail.
+# Bloquea las acciones antiforenses listadas en infra/README.md, no solo DeleteTrail.
 resource "aws_organizations_policy" "guardrails" {
   count = var.create_scp ? 1 : 0
 
@@ -56,16 +56,49 @@ resource "aws_organizations_policy" "guardrails" {
           "cloudtrail:PutEventSelectors",
           "config:DeleteConfigurationRecorder",
           "config:DeleteDeliveryChannel",
+          "config:PutConfigurationRecorder",
+          "config:PutDeliveryChannel",
           "config:StopConfigurationRecorder",
           "guardduty:DeleteDetector",
           "guardduty:DisassociateFromAdministratorAccount",
+          "guardduty:DisassociateFromMasterAccount",
           "guardduty:UpdateDetector",
           "securityhub:DisableSecurityHub",
           "ec2:DeleteFlowLogs",
+          "kms:DisableKey",
           "kms:DisableKeyRotation",
           "kms:ScheduleKeyDeletion",
+          # Salir de la organización retira todas las SCP.
+          "organizations:LeaveOrganization",
         ]
         Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = var.security_admin_role_arns } }
+      },
+      {
+        # Acotado a los recursos del módulo: las demás aplicaciones y el
+        # autoescalado gestionan sus propios grupos, reglas y alarmas.
+        Sid    = "ProtectSecurityLogsAndAlerts"
+        Effect = "Deny"
+        Action = [
+          "logs:DeleteLogGroup",
+          "logs:DeleteLogStream",
+          "logs:DeleteMetricFilter",
+          "logs:PutRetentionPolicy",
+          "events:DeleteRule",
+          "events:DisableRule",
+          "events:RemoveTargets",
+          "cloudwatch:DeleteAlarms",
+          "cloudwatch:DisableAlarmActions",
+          "sns:DeleteTopic",
+          "sns:Unsubscribe",
+        ]
+        Resource = [
+          "arn:${var.partition}:logs:*:*:log-group:/${var.name_prefix}/*",
+          "arn:${var.partition}:logs:*:*:log-group:aws-waf-logs-${var.name_prefix}-*",
+          "arn:${var.partition}:events:*:*:rule/${var.name_prefix}-guardduty-*",
+          "arn:${var.partition}:cloudwatch:*:*:alarm:${var.name_prefix}-*",
+          "arn:${var.partition}:sns:*:*:${var.name_prefix}-security-alerts",
+        ]
         Condition = { ArnNotLike = { "aws:PrincipalArn" = var.security_admin_role_arns } }
       },
       {

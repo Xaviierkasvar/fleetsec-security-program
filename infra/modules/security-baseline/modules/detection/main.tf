@@ -23,7 +23,7 @@ locals {
   secondary_regions = setsubtract(local.regions, [var.region])
   main_bus_arn      = "arn:${var.partition}:events:${var.region}:${var.account_id}:event-bus/default"
 
-  # Las reglas no se solapan: un hallazgo genera un solo aviso.
+  # Las reglas no se solapan: cada evento de hallazgo genera un solo aviso.
   finding_rules = {
     # HIGH y CRITICAL, de cualquier tipo.
     high = {

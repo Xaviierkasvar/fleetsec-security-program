@@ -1,7 +1,7 @@
 {
-  "recursos": 457,
+  "recursos": 458,
   "acciones": {
-    "create": 457
+    "create": 458
   },
   "por_tipo": {
     "aws_accessanalyzer_analyzer": 17,
@@ -50,6 +50,7 @@
     "aws_network_acl": 2,
     "aws_network_acl_rule": 15,
     "aws_organizations_policy": 1,
+    "aws_organizations_policy_attachment": 1,
     "aws_route_table": 3,
     "aws_route_table_association": 6,
     "aws_s3_account_public_access_block": 1,
