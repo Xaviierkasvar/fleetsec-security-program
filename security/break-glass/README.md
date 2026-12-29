@@ -29,7 +29,7 @@ Excepción temporal y auditada para fusionar un PR concreto cuando un gate lo bl
 - **Alcance.** PR y commit exactos. Un commit nuevo exige otra solicitud. Una vencida no se renueva sobre el mismo commit: hay que añadir otro.
 - **Doble verificación.** Al usar la exención se vuelven a contar las aprobaciones por la API. Fusionar el archivo sin ellas no exime nada.
 - **Inmutabilidad.** Una solicitud no se modifica ni se borra: queda en el historial de Git.
-- **Caducidad.** Vencida la solicitud, los gates vuelven a bloquear. Cada 30 minutos, además, se marca en rojo el PR que aún conserve un resultado verde obtenido con ella.
+- **Caducidad.** Vencida la solicitud, los gates vuelven a bloquear. Una tarea programada marca además en rojo el PR que aún conserve un resultado verde obtenido con ella. Tarda más de lo previsto: ver [Límites](#límites).
 - **`main` sigue en rojo.** La exención solo vale en el PR. Tras fusionar, el análisis de `main` falla hasta que se corrija.
 
 ## Por qué hay dos workflows
@@ -42,4 +42,4 @@ El resultado es un estado de commit y no un check de job, porque cada evaluació
 
 - `personas.yaml` es una declaración: el sistema no puede detectar que dos cuentas son de la misma persona si nadie lo registra.
 - Quien tenga permiso de escritura puede publicar un estado con ese nombre desde otro workflow. No le daría una exención, por la doble verificación, pero sí ocultaría el aviso. Lo mitiga la revisión obligatoria de CODEOWNERS en `.github/`, que hoy hace la misma persona con otra cuenta.
-- GitHub puede retrasar las tareas programadas, así que el bloqueo por caducidad no es instantáneo.
+- **El bloqueo por caducidad puede tardar horas.** La tarea está programada cada 30 minutos, pero GitHub la retrasa u omite: entre el 28 y el 29 de diciembre de 2026 solo se ejecutó dos veces en unas 23 horas. Hasta entonces, un PR con la exención vencida conserva su verde y se puede fusionar. La solicitud exime un solo commit, y el análisis de `main` lo detecta después. Cerrar el hueco exige un disparador externo a GitHub.

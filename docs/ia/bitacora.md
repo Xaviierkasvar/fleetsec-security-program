@@ -1,6 +1,6 @@
 # Bitácora de uso de IA
 
-Registro contemporáneo. Cada error se anota cuando ocurre, con la evidencia que lo reveló. Alimenta la sección «Reporte de IA» del README.
+Cada error lleva la evidencia que lo reveló. Varios se confirmaron juntos en un mismo commit, así que la fecha del commit no siempre es la del hallazgo. Alimenta la sección «Reporte de IA» del README.
 
 ## Uso
 
