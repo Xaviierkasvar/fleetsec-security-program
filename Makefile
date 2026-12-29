@@ -15,7 +15,7 @@ test-hooks: ## Comprueba que los hooks bloquean secretos y mensajes inválidos
 env: ## Genera las variables locales con valores aleatorios
 	./scripts/gen-env.sh
 
-up: ## Construye y levanta el entorno completo; espera a que esté sano
+up: env ## Crea .env si falta, construye y levanta todo; espera a que esté sano
 	docker compose up -d --build --wait
 
 down: ## Detiene el entorno y borra sus datos
