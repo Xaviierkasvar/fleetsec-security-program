@@ -2,12 +2,12 @@
 
 Incidente de referencia: `INC-FLEETSEC-001`. Se activa en T+02:00 con el atacante **todavía dentro y con permisos de administrador**.
 
-Los bloques de este documento son los que se ejecutan en el ensayo: `ir/scripts/rehearse.sh` los extrae de aquí y los corre contra un AWS simulado. El resultado está en [evidence/playbook-rehearsal.txt](evidence/playbook-rehearsal.txt). Los marcados `SIN ENSAYO` usan operaciones que el simulador no ofrece: solo se valida que el comando y sus parámetros existen en AWS CLI. El simulador tampoco evalúa los permisos IAM, SCP, SG ni NACL: el ensayo prueba que los comandos funcionan y dejan la configuración esperada, no su efecto de bloqueo.
+Los bloques de este documento son los que se ejecutan en el ensayo: `ir/scripts/rehearse.sh` los extrae de aquí y los corre contra un AWS simulado. El resultado está en [evidence/playbook-rehearsal.txt](evidence/playbook-rehearsal.txt). Los marcados `SIN ENSAYO` usan operaciones que el simulador no ofrece: solo se valida que el comando y sus parámetros existen en AWS CLI. El simulador tampoco evalúa los permisos IAM, SCP, SG ni NACL: el ensayo prueba que los comandos funcionan y dejan la configuración esperada, no su efecto de bloqueo. La SCP del paso 0 se comprueba aparte con `ir/scripts/check_scp.py`, que evalúa su texto; no sustituye la prueba de efecto en AWS.
 
 ## Por qué este orden
 
-1. **La identidad inicial es desconocida.** El acceso ocurrió en T+00:00, pero `svc-monitoring` no tuvo contraseña de consola hasta T+00:15. Otra identidad la creó. Contener solo `svc-monitoring` deja al atacante dentro.
-2. **Un administrador deshace la contención.** Por eso el paso 0 congela IAM con una SCP desde la cuenta de administración de la organización, fuera del alcance del atacante. Si no se puede, los pasos 1 a 3 se lanzan seguidos sobre todas las identidades.
+1. **La identidad inicial es desconocida.** El acceso por consola ocurrió en T+00:00 y `CreateLoginProfile` sobre `svc-monitoring` en T+00:15. Esa llamada falla si el usuario ya tiene contraseña, así que se infiere, con confianza alta, que quien entró en T+00:00 fue **otro usuario**. La línea de tiempo no dice quién ejecutó `CreateLoginProfile` ni `AttachUserPolicy`; lo aclara `userIdentity` en CloudTrail. Mientras tanto se actúa como si hubiera al menos dos identidades comprometidas: contener solo `svc-monitoring` puede dejar al atacante dentro.
+2. **Un administrador deshace la contención.** Por eso el paso 0 congela IAM y los controles de la contención con una SCP desde la cuenta de administración de la organización, fuera del alcance del atacante. Si no se puede, los pasos 1 a 3 se lanzan seguidos sobre todas las identidades y se repiten sus verificaciones: nada impide que un administrador sin identificar los revierta.
 3. **Desactivar una clave no invalida las sesiones temporales ya emitidas.** El paso 3 es independiente y obligatorio.
 4. **Primero se corta el acceso y luego se preserva**, porque puede haber un canal activo. La transferencia grande terminó hacia T+01:48, pero la alerta de exfiltración por DNS es de T+01:50. Aislar no destruye evidencia: la instancia sigue encendida. No se apaga ni termina nada antes del paso 5.
 
@@ -33,10 +33,14 @@ Requisitos: AWS CLI v2, `jq`, estación limpia y un **rol de respuesta** al que 
 export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 export INCIDENT=INC-FLEETSEC-001
 export T0="${T0:?inicio del incidente en UTC, por ejemplo 2026-01-31T00:00:00Z}"
+# La búsqueda empieza 48 h antes de T0: el aviso de credenciales es anterior al incidente.
+export HUNT_START="${HUNT_START:-$(jq -rn --arg t "$T0" '$t | fromdate - 172800 | todate')}"
 export IR_ROLE_ARN="${IR_ROLE_ARN:?ARN del rol de respuesta}"
 export ORG_TARGET_ID="${ORG_TARGET_ID:?ID de la cuenta afectada en la organización}"
 export EVIDENCE_BUCKET="${EVIDENCE_BUCKET:?bucket de evidencia, idealmente en otra cuenta}"
 export TRAIL_BUCKET="${TRAIL_BUCKET:?bucket donde CloudTrail entrega}"
+export TRAIL_PREFIX="${TRAIL_PREFIX-cloudtrail}"   # S3KeyPrefix del trail; vacío si no tiene
+export TRAIL_ORG_ID="${TRAIL_ORG_ID:-}"               # solo si es un trail de organización: o-xxxxxxxxxx
 export ATTACKER_IP=185.220.101.22
 export SUSPECT_HOST_IP=10.0.2.45
 export FINDING_INSTANCE=i-0abc1234def56789
@@ -48,9 +52,15 @@ export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 aws sts get-caller-identity | tee "$WORK/caller.json"
 ```
 
+`cloudtrail` es el prefijo que usa el módulo de Terraform. Confirmarlo con `aws cloudtrail describe-trails --query 'trailList[].[Name,S3BucketName,S3KeyPrefix]'`. En un trail de organización, la ruta incluye además `TRAIL_ORG_ID`.
+
+`IR_ROLE_ARN` es el ARN del **rol** (`arn:aws:iam::<cuenta>:role/<nombre>`), no el de la sesión (`arn:aws:sts::…`). Revisar también su política de confianza: la SCP lo exime, así que solo deben poder asumirlo los responsables de la respuesta.
+
 ## Paso 0. Identificar la identidad inicial y congelar IAM
 
 **Objetivo:** saber qué identidades usó el atacante e impedir que cree otras.
+
+**El congelamiento (0.4) no depende de la búsqueda.** Si hay dos personas, una lo lanza de inmediato mientras la otra ejecuta 0.1 a 0.3. Si hay una sola, 0.4 va primero.
 
 ### 0.1 Identidad del hallazgo inicial y actividad desde la IP
 
@@ -59,18 +69,22 @@ El hallazgo `ConsoleLoginSuccess.B` se refiere a un **usuario IAM** e incluye su
 ```bash
 # [0.1] SIN ENSAYO: usuario IAM del hallazgo de T+00:00
 DET=$(aws guardduty list-detectors --query 'DetectorIds[0]' --output text)
-FIDS=$(aws guardduty list-findings --detector-id "$DET" --query 'FindingIds' --output text \
-  --finding-criteria '{"Criterion":{"type":{"Eq":["UnauthorizedAccess:IAMUser/ConsoleLoginSuccess.B"]}}}')
-aws guardduty get-findings --detector-id "$DET" --finding-ids $FIDS \
-  --query 'Findings[].[CreatedAt,Resource.AccessKeyDetails.UserName,Resource.AccessKeyDetails.PrincipalId]' --output text | tee "$WORK/initial-identity.tsv"
+aws guardduty list-findings --detector-id "$DET" --query 'FindingIds' --output text \
+  --finding-criteria '{"Criterion":{"type":{"Eq":["UnauthorizedAccess:IAMUser/ConsoleLoginSuccess.B"]}}}' \
+  | xargs -n 50 | while read -r LOTE; do
+    if [ -n "$LOTE" ]; then aws guardduty get-findings --detector-id "$DET" --finding-ids $LOTE \
+      --query 'Findings[].[CreatedAt,Resource.AccessKeyDetails.UserName,Resource.AccessKeyDetails.PrincipalId]' --output text; fi
+  done | tee "$WORK/initial-identity.tsv"
 ```
 
-`lookup-events` cubre solo eventos de gestión, por región y hasta 90 días. Los inicios de sesión pueden registrarse en otra región: se recorren todas las habilitadas.
+`get-findings` admite 50 ID por llamada: por eso se envían en lotes, aquí y en 5.4.
+
+`lookup-events` cubre solo eventos de gestión, por región y hasta 90 días. Se busca desde `HUNT_START`, 48 horas antes de T0. Los inicios de sesión pueden registrarse en otra región: se recorren todas las habilitadas.
 
 ```bash
 # [0.1a] SIN ENSAYO: descargar los eventos de gestión de todas las regiones
 for R in $(aws ec2 describe-regions --query 'Regions[].RegionName' --output text); do
-  aws cloudtrail lookup-events --region "$R" --start-time "$T0" --output json \
+  aws cloudtrail lookup-events --region "$R" --start-time "$HUNT_START" --output json \
     --query 'Events[].CloudTrailEvent' | jq -c '.[] | fromjson'
 done > "$WORK/cloudtrail-events.jsonl"
 ```
@@ -82,15 +96,15 @@ jq -r --arg ip "$ATTACKER_IP" 'select(.sourceIPAddress == $ip)
   "$WORK/cloudtrail-events.jsonl" | sort | tee "$WORK/attacker-activity.tsv"
 ```
 
-### 0.2 Credenciales y entidades creadas desde el inicio
+### 0.2 Credenciales y entidades creadas desde HUNT_START
 
 ```bash
-# [0.2] Persistencia: qué se creó o modificó en IAM desde T0
+# [0.2] Persistencia: qué se creó o modificó en IAM desde HUNT_START
 jq -r 'select(.eventSource == "iam.amazonaws.com" and .readOnly == false)
   | [.eventTime, .eventName, .userIdentity.arn, (.requestParameters | tostring)] | @tsv' \
   "$WORK/cloudtrail-events.jsonl" | sort | tee "$WORK/iam-changes.tsv"
-aws iam list-users --query "Users[?CreateDate>='$T0'].[UserName,CreateDate]" --output text | tee "$WORK/new-users.txt"
-aws iam list-roles --query "Roles[?CreateDate>='$T0'].[RoleName,CreateDate]" --output text | tee "$WORK/new-roles.txt"
+aws iam list-users --query "Users[?CreateDate>='$HUNT_START'].[UserName,CreateDate]" --output text | tee "$WORK/new-users.txt"
+aws iam list-roles --query "Roles[?CreateDate>='$HUNT_START'].[RoleName,CreateDate]" --output text | tee "$WORK/new-roles.txt"
 ```
 
 **Decisión:** añadir a `COMPROMISED_USERS` el usuario del hallazgo y cada usuario IAM que aparezca en 0.1 o 0.2, y a `COMPROMISED_ROLES` cada rol asumido. **Si la identidad inicial no aparece, no se declara contenido el incidente.** Si es root: cambiar contraseña, eliminar claves y renovar MFA desde la consola; ni las políticas IAM ni el paso 2 afectan a root.
@@ -104,39 +118,99 @@ export COMPROMISED_ROLES="$(cut -f5 "$WORK/attacker-activity.tsv" \
 echo "Usuarios: $COMPROMISED_USERS"; echo "Roles: ${COMPROMISED_ROLES:-ninguno}"
 ```
 
-### 0.4 Congelar IAM con una SCP
+### 0.4 Congelar IAM y la contención con una SCP
 
 Se ejecuta con credenciales de la **cuenta de administración**. Las SCP no se aplican a esa cuenta: si el incidente está en ella, este paso no protege.
 
+La SCP cubre dos cosas: **deshacer los pasos 1 a 7** y **crear acceso nuevo**. Por eso incluye retirar políticas (`Detach*`, `Delete*`), salir de la organización y silenciar la detección, no solo crear.
+
 ```bash
-# [0.4] SCP que bloquea persistencia y anti-forense, excepto al rol de respuesta
-jq -n --arg role "$IR_ROLE_ARN" '{Version:"2012-10-17",Statement:[{Sid:"IncidentFreeze",Effect:"Deny",
-  Action:["iam:Create*","iam:Attach*","iam:Put*","iam:Update*","iam:AddUserToGroup","iam:PassRole",
-          "cloudtrail:DeleteTrail","cloudtrail:StopLogging","cloudtrail:UpdateTrail","cloudtrail:PutEventSelectors",
-          "guardduty:Delete*","guardduty:UpdateDetector","config:Delete*","config:StopConfigurationRecorder",
-          "ecs:RegisterTaskDefinition","ec2:RunInstances","ec2:ModifySnapshotAttribute","kms:ScheduleKeyDeletion","kms:DisableKey"],
-  Resource:"*",Condition:{ArnNotLike:{"aws:PrincipalArn":$role}}}]}' > "$WORK/scp-freeze.json"
-SCP_ID=$(aws organizations create-policy --type SERVICE_CONTROL_POLICY --name "$INCIDENT-freeze" \
-  --description "Congelamiento temporal por incidente" --content "file://$WORK/scp-freeze.json" \
-  --query Policy.PolicySummary.Id --output text)
-echo "$SCP_ID" > "$WORK/scp-id"
-aws organizations attach-policy --policy-id "$SCP_ID" --target-id "$ORG_TARGET_ID"
+# [0.4] SCP que bloquea persistencia, reversión de la contención y anti-forense, excepto al rol de respuesta
+jq -nc --arg role "$IR_ROLE_ARN" --arg trail "arn:aws:s3:::$TRAIL_BUCKET" --arg evidence "arn:aws:s3:::$EVIDENCE_BUCKET" '
+  {ArnNotLike:{"aws:PrincipalArn":$role}} as $exceptIR | {Version:"2012-10-17",Statement:[
+  {Sid:"FreezeIdentity",Effect:"Deny",Resource:"*",Condition:$exceptIR,Action:[
+    "iam:Accept*","iam:Add*","iam:Associate*","iam:Attach*","iam:ChangePassword","iam:Create*","iam:Deactivate*","iam:Delete*",
+    "iam:Detach*","iam:Disable*","iam:Disassociate*","iam:Enable*","iam:Pass*","iam:Put*","iam:Reject*","iam:Remove*","iam:Reset*",
+    "iam:Resync*","iam:Send*","iam:Set*","iam:Tag*","iam:Untag*","iam:Update*","iam:Upload*",
+    "sts:GetFederationToken","rolesanywhere:Create*","rolesanywhere:Enable*","rolesanywhere:Import*","rolesanywhere:Put*","rolesanywhere:Update*",
+    "sso:Create*","sso:Attach*","sso:Put*","sso:Update*",
+    "organizations:LeaveOrganization","organizations:Delete*","organizations:Detach*","organizations:Disable*","organizations:Update*",
+    "account:CloseAccount","account:EnableRegion","account:StartPrimaryEmailUpdate"]},
+  {Sid:"FreezeCompute",Effect:"Deny",Resource:"*",Condition:$exceptIR,Action:[
+    "ec2:RunInstances","ec2:StartInstances","ec2:StopInstances","ec2:RebootInstances","ec2:TerminateInstances","ec2:CreateFleet","ec2:RequestSpot*",
+    "ec2:CreateLaunchTemplate*","ec2:ModifyLaunchTemplate","ec2:ModifyInstanceAttribute","ec2:ModifyInstanceMetadataOptions",
+    "ec2:CreateReplaceRootVolumeTask","ec2:AssociateIamInstanceProfile","ec2:ReplaceIamInstanceProfileAssociation",
+    "ec2:ModifyNetworkInterfaceAttribute","ec2:AttachNetworkInterface","ec2:AuthorizeSecurityGroup*","ec2:ModifySecurityGroupRules",
+    "ec2:*NetworkAcl","ec2:*NetworkAclEntry","ec2:ReplaceNetworkAclAssociation",
+    "ec2:DeleteSnapshot","ec2:DeleteVolume","ec2:DetachVolume","ec2:ModifySnapshot*","ec2:UnlockSnapshot","ec2:ModifyImageAttribute",
+    "rds:ModifyDB*SnapshotAttribute","ec2:DeleteFlowLogs","ec2-instance-connect:Send*",
+    "autoscaling:AttachInstances","autoscaling:Create*","autoscaling:UpdateAutoScalingGroup",
+    "ssm:SendCommand","ssm:StartSession","ssm:StartAutomationExecution",
+    "ecs:Register*TaskDefinition","ecs:RunTask","ecs:StartTask","ecs:Create*","ecs:UpdateService*","ecs:UpdateDaemon","ecs:ExecuteCommand",
+    "ecr:PutImage","ecr:SetRepositoryPolicy","lambda:Create*","lambda:UpdateFunction*","lambda:Add*Permission",
+    "route53resolver:AssociateFirewall*","route53resolver:CreateFirewall*","route53resolver:DeleteFirewall*",
+    "route53resolver:DisassociateFirewall*","route53resolver:ImportFirewall*","route53resolver:UpdateFirewall*"]},
+  {Sid:"FreezeDataAndDetection",Effect:"Deny",Resource:"*",Condition:$exceptIR,Action:[
+    "s3:DeleteBucket","s3:Delete*Policy","s3:Put*Policy","s3:PutBucketAcl","s3:Put*PublicAccessBlock","s3:PutBucketObjectLockConfiguration",
+    "s3:PutLifecycleConfiguration","s3:PutReplicationConfiguration","s3:PutEncryptionConfiguration","s3:PutBucketVersioning",
+    "s3:BypassGovernanceRetention","s3:CreateAccess*",
+    "kms:PutKeyPolicy","kms:ScheduleKeyDeletion","kms:DisableKey*","kms:DeleteImportedKeyMaterial","kms:DeleteAlias","kms:UpdateAlias","kms:ReplicateKey",
+    "cloudtrail:Delete*","cloudtrail:Put*","cloudtrail:Stop*","cloudtrail:Update*",
+    "guardduty:ArchiveFindings","guardduty:Create*","guardduty:Delete*","guardduty:Disassociate*","guardduty:Stop*","guardduty:Update*",
+    "config:Delete*","config:Stop*","config:PutConfigurationRecorder","config:PutDeliveryChannel","config:PutRetentionConfiguration",
+    "securityhub:BatchDisable*","securityhub:Disable*","securityhub:Disassociate*","access-analyzer:Delete*",
+    "logs:DeleteLogGroup","logs:DeleteLogStream","logs:DeleteMetricFilter","logs:DeleteSubscriptionFilter","logs:PutMetricFilter","logs:PutRetentionPolicy",
+    "cloudwatch:DeleteAlarms","cloudwatch:DisableAlarmActions","cloudwatch:PutMetricAlarm","cloudwatch:PutAlarmMuteRule","cloudwatch:SetAlarmState",
+    "events:DeleteRule","events:DisableRule","events:PutRule","events:PutTargets","events:RemoveTargets",
+    "sns:DeleteTopic","sns:SetTopicAttributes","sns:SetSubscriptionAttributes","sns:Unsubscribe"]},
+  {Sid:"FreezeGrants",Effect:"Deny",Resource:"*",Action:"kms:CreateGrant",
+    Condition:($exceptIR + {BoolIfExists:{"kms:GrantIsForAWSResource":"false"}})},
+  {Sid:"ProtectEvidence",Effect:"Deny",Condition:$exceptIR,Action:["s3:Delete*","s3:Put*"],
+    Resource:[$trail,$trail+"/*",$evidence,$evidence+"/*"]}]}' > "$WORK/scp-freeze.json"
+SESSION_ROLE=$(jq -r '.Arn | select(contains(":assumed-role/")) | split("/")[1]' "$WORK/caller.json")
+if [[ ! "$IR_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]] || [ "$SESSION_ROLE" != "${IR_ROLE_ARN##*/}" ]; then
+  echo "IR_ROLE_ARN no es el rol que ejecuta la respuesta ($SESSION_ROLE): la SCP lo bloquearía"; false
+elif [ "$(wc -m < "$WORK/scp-freeze.json")" -gt 10240 ]; then
+  echo "La SCP supera 10.240 caracteres"; false
+else
+  SCP_ID=$(aws organizations create-policy --type SERVICE_CONTROL_POLICY --name "$INCIDENT-freeze" \
+    --description "Congelamiento temporal por incidente" --content "file://$WORK/scp-freeze.json" \
+    --query Policy.PolicySummary.Id --output text)
+  echo "$SCP_ID" > "$WORK/scp-id"
+  aws organizations attach-policy --policy-id "$SCP_ID" --target-id "$ORG_TARGET_ID"
+fi
 ```
+
+AWS admite 10.240 caracteres por SCP y 10 SCP asociadas a cada cuenta ([cuotas](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_reference_limits.html), consultadas el 2026-12-29). Si la cuenta ya tiene 10, asociarla a su OU, sabiendo que afectará a las demás cuentas de esa OU.
 
 **Verificación**
 
 ```bash
-# [0.v] La SCP está asociada a la cuenta
+# [0.v] La SCP está asociada a la cuenta y su contenido es el generado
 aws organizations list-policies-for-target --target-id "$ORG_TARGET_ID" --filter SERVICE_CONTROL_POLICY \
-  --query "Policies[?Name=='$INCIDENT-freeze'].Id" --output text | grep -q .
+  --query "Policies[?Name=='$INCIDENT-freeze'].Id" --output text | grep -qxF "$(cat "$WORK/scp-id")"
+aws organizations describe-policy --policy-id "$(cat "$WORK/scp-id")" --query Policy.Content --output text | jq -S . > "$WORK/scp-attached.json"
+jq -S . "$WORK/scp-freeze.json" | cmp - "$WORK/scp-attached.json"
 ```
 
-**Riesgo:** detiene despliegues que creen definiciones de tareas, pasen roles o lancen instancias. Avisar a Plataforma antes. Las SCP no afectan a los roles vinculados a servicios, por lo que el autoescalado sigue funcionando.
-**Rollback**
+Que esté asociada no prueba que bloquee. Probar el efecto desde un rol de administrador **de prueba**, distinto del de respuesta, sobre un usuario que no existe:
+
+- `aws iam detach-user-policy --user-name canario-inexistente --policy-arn arn:aws:iam::aws:policy/AWSDenyAll` debe devolver `AccessDenied` por una política de control de servicio. Si devuelve `NoSuchEntity`, la SCP no está actuando.
+- La misma llamada con el rol de respuesta debe devolver `NoSuchEntity`.
+
+La propagación no es inmediata: repetir hasta obtener ambos resultados antes de confiar en los pasos 1 a 3.
+
+**Riesgo:** detiene despliegues y administración: IAM, instancias, SSM, tareas ECS lanzadas por canalizaciones o programadas, imágenes de ECR, Lambda y alarmas. Los usuarios tampoco pueden cambiar su contraseña ni su MFA. Avisar a Plataforma antes. Las SCP no afectan a los roles vinculados a servicios: el autoescalado y los servicios ECS ya desplegados siguen funcionando.
+
+**Lo que no cubre:** no corta las lecturas ni la descarga de datos, no impide asumir roles que ya existen y no afecta a la cuenta de administración ni a identidades de otras cuentas. Un administrador sin identificar sigue pudiendo leer hasta que pase por los pasos 1 a 3.
+
+**Rollback:** es el último de todos. Retirarla antes devuelve al atacante la capacidad de deshacer la contención. Si un despliegue urgente no puede esperar, lo ejecuta el rol de respuesta.
 
 ```bash
-# [0.r] Retirar el congelamiento
+# [0.r] Retirar el congelamiento y comprobar que ya no está asociado
 aws organizations detach-policy --policy-id "$(cat "$WORK/scp-id")" --target-id "$ORG_TARGET_ID"
+test -z "$(aws organizations list-policies-for-target --target-id "$ORG_TARGET_ID" --filter SERVICE_CONTROL_POLICY \
+  --query "Policies[?Name=='$INCIDENT-freeze'].Id" --output text)"
 aws organizations delete-policy --policy-id "$(cat "$WORK/scp-id")"
 ```
 
@@ -321,7 +395,7 @@ Esto bloquea una IP, no a un atacante que cambie de nodo Tor. El corte general l
 # [4.5] SIN ENSAYO: DNS Firewall para el dominio del hallazgo
 VPC=$(jq -r '.Reservations[0].Instances[0].VpcId' "$WORK/instance-$FINDING_INSTANCE.json")
 DET=$(aws guardduty list-detectors --query 'DetectorIds[0]' --output text)
-FIDS=$(aws guardduty list-findings --detector-id "$DET" --finding-criteria '{"Criterion":{"type":{"Eq":["Trojan:EC2/DNSDataExfiltration"]}}}' --query 'FindingIds' --output text)
+FIDS=$(aws guardduty list-findings --detector-id "$DET" --no-paginate --max-results 50 --finding-criteria '{"Criterion":{"type":{"Eq":["Trojan:EC2/DNSDataExfiltration"]}}}' --query 'FindingIds' --output text)
 EXFIL_DOMAIN=$(aws guardduty get-findings --detector-id "$DET" --finding-ids $FIDS --query 'Findings[0].Service.Action.DnsRequestAction.Domain' --output text)
 DL=$(aws route53resolver create-firewall-domain-list --name "$INCIDENT-exfil" --query FirewallDomainList.Id --output text)
 aws route53resolver update-firewall-domains --firewall-domain-list-id "$DL" --operation ADD --domains "$EXFIL_DOMAIN" "*.$EXFIL_DOMAIN"
@@ -397,7 +471,7 @@ done
 
 ```bash
 # [5.3] Copiar CloudTrail con sus digests, sellar lo recolectado con SHA-256 y subirlo
-aws s3 sync "s3://$TRAIL_BUCKET/AWSLogs/$ACCOUNT_ID/" "$WORK/cloudtrail/" --only-show-errors
+aws s3 sync "s3://$TRAIL_BUCKET/${TRAIL_PREFIX:+$TRAIL_PREFIX/}AWSLogs/${TRAIL_ORG_ID:+$TRAIL_ORG_ID/}$ACCOUNT_ID/" "$WORK/cloudtrail/" --only-show-errors
 (cd "$WORK" && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFEST.sha256)
 aws s3 cp "$WORK" "s3://$EVIDENCE_BUCKET/$INCIDENT/" --recursive --only-show-errors
 ```
@@ -405,8 +479,10 @@ aws s3 cp "$WORK" "s3://$EVIDENCE_BUCKET/$INCIDENT/" --recursive --only-show-err
 ```bash
 # [5.4] SIN ENSAYO: hallazgos de GuardDuty e integridad de CloudTrail
 DET=$(aws guardduty list-detectors --query 'DetectorIds[0]' --output text)
-aws guardduty get-findings --detector-id "$DET" --finding-ids $(aws guardduty list-findings --detector-id "$DET" --query FindingIds --output text) > "$WORK/guardduty.json"
-aws cloudtrail validate-logs --trail-arn "$(aws cloudtrail describe-trails --query 'trailList[0].TrailARN' --output text)" --start-time "$T0" --verbose
+aws guardduty list-findings --detector-id "$DET" --query FindingIds --output text | xargs -n 50 | while read -r LOTE; do
+  if [ -n "$LOTE" ]; then aws guardduty get-findings --detector-id "$DET" --finding-ids $LOTE --output json; fi
+done | jq -s '{Findings: map(.Findings[])}' > "$WORK/guardduty.json"
+aws cloudtrail validate-logs --trail-arn "$(aws cloudtrail describe-trails --query 'trailList[0].TrailARN' --output text)" --start-time "$HUNT_START" --verbose
 ```
 
 Repetir [5.3] tras [5.4]. Exportar igual los Flow Logs. Registrar en la cadena de custodia: quién, cuándo (UTC), qué comando, hash y ubicación.
@@ -414,12 +490,16 @@ Repetir [5.3] tras [5.4]. Exportar igual los Flow Logs. Registrar en la cadena d
 **Verificación**
 
 ```bash
-# [5.v] Snapshots completados, retención activa y contenido íntegro
+# [5.v] Snapshots completados, retención activa, registros de CloudTrail presentes y contenido íntegro
 for I in $TARGETS; do
   aws ec2 wait snapshot-completed --snapshot-ids $(jq -r '.Snapshots[].SnapshotId' "$WORK/snapshots-$I.json")
 done
 test "$(aws s3api get-object-lock-configuration --bucket "$EVIDENCE_BUCKET" --query ObjectLockConfiguration.Rule.DefaultRetention.Mode --output text)" = COMPLIANCE
-aws s3 cp "s3://$EVIDENCE_BUCKET/$INCIDENT/MANIFEST.sha256" - | (cd "$WORK" && sha256sum --quiet -c -)
+aws s3 cp "s3://$EVIDENCE_BUCKET/$INCIDENT/MANIFEST.sha256" - > "$WORK.manifest"
+if ! grep -q '  \./cloudtrail/CloudTrail/.' "$WORK.manifest"; then
+  echo "Sin registros de CloudTrail en la evidencia: revisar TRAIL_BUCKET y TRAIL_PREFIX"; false
+fi
+(cd "$WORK" && sha256sum --quiet -c "$WORK.manifest")
 ```
 
 **Riesgo:** el bucket contiene datos personales y credenciales; acceso solo para el equipo forense. Si el volumen usa una CMK, conservarla: sin ella el snapshot es ilegible.
@@ -518,9 +598,9 @@ aws kms put-key-policy --key-id "$KEY_ID" --policy-name default --policy "file:/
 - [ ] La identidad usada en T+00:00 está identificada y pasó por los pasos 1 a 3.
 - [ ] Sin llamadas exitosas desde la IP del atacante ni desde las identidades afectadas, en ninguna región.
 - [ ] Sin tráfico `ACCEPT` hacia la IP ni nuevos hallazgos de exfiltración DNS.
-- [ ] Todo usuario, rol, clave, política de confianza, Lambda y regla de EventBridge creados desde T0 tienen dueño legítimo.
+- [ ] Todo usuario, rol, clave, política de confianza, Lambda y regla de EventBridge creados desde `HUNT_START` tienen dueño legítimo.
 - [ ] Evidencia en el bucket WORM con su manifiesto verificado.
 - [ ] Rotadas las credenciales accesibles desde los hosts y secretos afectados.
-- [ ] Revisado el periodo anterior a T0: la alerta de credenciales es de 48 horas antes.
+- [ ] Revisado el periodo entre `HUNT_START` y T0. Si hay actividad del atacante en él, adelantar `HUNT_START` y repetir el paso 0.
 
 Los rollbacks se ejecutan en orden inverso (7 a 0) y solo tras cumplir esta lista.

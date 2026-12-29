@@ -4,9 +4,9 @@
 
 ## Qué ocurrió
 
-Alguien ajeno a la empresa entró en nuestra nube con un usuario y una contraseña válidos. En 22 minutos se dio a sí mismo permisos totales. Después descargó un gran volumen de archivos de la carpeta de conductores y lo envió fuera de la empresa.
+Alguien entró sin autorización en nuestra nube con un usuario y una contraseña válidos. En 22 minutos, una de nuestras cuentas internas pasó a tener permisos totales. Después se descargó un gran volumen de archivos de la carpeta de conductores y salió de la empresa un volumen equivalente.
 
-También intentó borrar los registros de su actividad. **No lo consiguió**, y gracias a eso podemos reconstruir lo sucedido.
+También hubo un intento de borrar los registros de actividad. **Fue bloqueado**, y gracias a eso podemos reconstruir lo sucedido.
 
 La actividad duró cerca de dos horas. El sistema avisó desde el primer minuto, pero la alerta llegó al equipo de respuesta dos horas después. Dos días antes, un proveedor ya nos había alertado de posibles contraseñas robadas; estamos revisando qué se hizo con ese aviso.
 

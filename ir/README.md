@@ -10,7 +10,7 @@
 | [plan-remediacion.md](plan-remediacion.md) | Dirección técnica |
 | [threat-intel/](threat-intel/README.md) | Carga del Threat Intel Set |
 
-`scripts/rehearse.sh` ensaya el playbook contra un AWS simulado (requiere Docker, AWS CLI v2, jq y Python 3). `scripts/enrich.py` repite el enriquecimiento.
+`scripts/rehearse.sh` ensaya el playbook contra un AWS simulado (requiere Docker, AWS CLI v2, jq y Python 3). Incluye `scripts/check_scp.py`, que comprueba que la SCP de congelamiento deniega deshacer la contención y exime al rol de respuesta. `scripts/enrich.py` repite el enriquecimiento.
 
 ## Fuentes normativas y técnicas
 

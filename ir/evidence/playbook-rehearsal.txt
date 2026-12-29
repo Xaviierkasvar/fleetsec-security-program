@@ -2,10 +2,10 @@ OK       [P] Variables. Revisar una por una antes de continuar.
 SINTAXIS [0.1] usuario IAM del hallazgo de T+00:00
 SINTAXIS [0.1a] descargar los eventos de gestión de todas las regiones
 OK       [0.1b] Filtrar la actividad desde la IP del atacante
-OK       [0.2] Persistencia: qué se creó o modificó en IAM desde T0
+OK       [0.2] Persistencia: qué se creó o modificó en IAM desde HUNT_START
 OK       [0.3] Ampliar el alcance con lo hallado
-OK       [0.4] SCP que bloquea persistencia y anti-forense, excepto al rol de respuesta
-OK       [0.v] La SCP está asociada a la cuenta
+OK       [0.4] SCP que bloquea persistencia, reversión de la contención y anti-forense, excepto al rol de respuesta
+OK       [0.v] La SCP está asociada a la cuenta y su contenido es el generado
 OK       [1] Desactivar claves y eliminar el acceso a consola
 OK       [1.v] Sin claves activas ni contraseña
 OK       [2] Denegar todo y retirar los privilegios añadidos
@@ -22,7 +22,7 @@ OK       [5.1] Bucket WORM: Object Lock COMPLIANCE, cifrado y sin acceso públic
 OK       [5.2] Snapshot de todos los volúmenes de cada instancia
 OK       [5.3] Copiar CloudTrail con sus digests, sellar lo recolectado con SHA-256 y subirlo
 SINTAXIS [5.4] hallazgos de GuardDuty e integridad de CloudTrail
-OK       [5.v] Snapshots completados, retención activa y contenido íntegro
+OK       [5.v] Snapshots completados, retención activa, registros de CloudTrail presentes y contenido íntegro
 OK       [6] Localizar, guardar, detener y dar de baja
 OK       [6.v] La definición maliciosa está inactiva
 OK       [7] Añadir denegación explícita para las identidades comprometidas
@@ -34,8 +34,15 @@ OK       [4.r] Restaurar SG originales, NACL y pertenencia al ASG
 OK       [3.r] Retirar la revocación
 OK       [2.r] Levantar la denegación
 OK       [1.r] Reactivar las claves que estaban activas
-OK       [0.r] Retirar el congelamiento
+OK       [0.r] Retirar el congelamiento y comprobar que ya no está asociado
+
+Comprobaciones adicionales:
+OK       [48h] HUNT_START es T0 menos 48 horas
+OK       [scp] La SCP asociada deniega deshacer la contención y exime al rol de respuesta
+    181 acciones del atacante denegadas, 12 de ellas de los rollback; 195 permitidas al rol de respuesta; 28 legítimas sin afectar; 4629 de 10240 caracteres
+OK       [neg-scp] La comprobación rechaza una SCP que permite iam:Detach* y iam:Delete*
+OK       [neg-prefijo] 5.v falla si no se copió ningún registro de CloudTrail
 
 Control negativo (la verificación falla si el paso no se aplicó): 0.v OK, 1.v OK, 2.v OK, 3.v OK, 7.v OK
 
-37 OK, 0 con fallo, 5 solo sintaxis
+41 OK, 0 con fallo, 5 solo sintaxis

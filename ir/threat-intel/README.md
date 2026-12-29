@@ -6,9 +6,11 @@ GuardDuty genera hallazgos de tipo `*.Custom` cuando hay actividad con estas IP.
 
 ## Carga con Terraform (recomendada)
 
+**Alcance: solo la región principal** (`region`). En las demás regiones con GuardDuty, el conjunto no existe hasta cargarlo con la CLI, como se explica abajo.
+
 El módulo `infra/modules/security-baseline` recibe el contenido del archivo en la variable `threat_intel_content`, valida cada línea y crea el `aws_guardduty_threatintelset`. Para actualizarlo se edita el TXT mediante PR y se aplica.
 
-## Carga con AWS CLI (urgencia)
+## Carga con AWS CLI (urgencia y demás regiones)
 
 ```bash
 BUCKET=<bucket-privado-de-inteligencia>
@@ -33,7 +35,9 @@ Tras cambiar el TXT hay que reactivarlo, porque GuardDuty no relee el archivo so
 aws guardduty update-threat-intel-set --region "$REGION" --detector-id "$DETECTOR_ID" --threat-intel-set-id "$SET_ID" --activate
 ```
 
-El conjunto es regional: se repite en cada región con GuardDuty activo. Si la carga la hizo la CLI, importarla luego a Terraform para evitar divergencias.
+El conjunto es regional. Terraform cubre la principal; para cada una de las demás se repite `create-threat-intel-set` cambiando `REGION`. El archivo de S3 puede ser el mismo.
+
+En la región principal, no crear con la CLI un conjunto que ya gestiona Terraform. Si se creó por urgencia, importarlo luego para evitar divergencias. Los de otras regiones quedan fuera de Terraform: registrarlos y actualizarlos a mano con cada cambio del TXT.
 
 ## Caducidad
 
