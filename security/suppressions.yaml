@@ -332,3 +332,15 @@ supresiones:
     fecha: 2026-12-27
     responsable: Xaviierkasvar
     vencimiento: 2027-06-25
+  - id: SUP-035
+    herramienta: semgrep
+    regla: dynamic-urllib-use-detected
+    ambito:
+      - infra/scripts/aws-demo-cost.py
+      - ir/scripts/enrich.py
+      - security/gates/fleetsec_gates/github.py
+    razon: >-
+      El esquema y el host son fijos o los da GitHub Actions. Son herramientas internas y ningún usuario de la aplicación controla la URL.
+    fecha: 2026-12-29
+    responsable: Xaviierkasvar
+    vencimiento: 2027-06-25

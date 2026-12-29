@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ejecuta Semgrep con las reglas propias y el ruleset público, y aplica el gate.
 # Uso: security/semgrep/run.sh reglas            prueba las reglas propias
-#      security/semgrep/run.sh app [--desde SHA] analiza app/, o solo lo cambiado desde SHA
+#      security/semgrep/run.sh app [--desde SHA] analiza app/ y los scripts propios, o solo lo cambiado desde SHA
 #      security/semgrep/run.sh lab               exige detectar las fallas conocidas de lab/
 set -euo pipefail
 source "$(dirname "$0")/../tools/lib.sh"
@@ -30,14 +30,15 @@ fi
 
 # Los ficheros salen de Git y se pasan uno a uno: si se pasa la carpeta, Semgrep omite
 # vendor/, tests/ y lo que supere 1 MB.
-carpeta=app; [[ $modo == lab ]] && carpeta=lab/vulnerable
+carpetas=(app security/gates/fleetsec_gates infra/scripts ir/scripts)
+[[ $modo == lab ]] && carpetas=(lab/vulnerable)
 lista="$SALIDA/semgrep-$modo.objetivos"
 if [[ ${1:-} == --desde ]]; then
   # Semgrep CE analiza cada fichero por separado: los no modificados darían lo mismo.
-  git -C "$RAIZ" diff --name-only --no-renames --diff-filter=d -z "${2:?falta el SHA}" HEAD -- "$carpeta" >"$lista.git"
-  if [[ ! -s $lista.git ]]; then echo "El PR no modifica ficheros de $carpeta/"; rm "$lista.git"; exit 0; fi
+  git -C "$RAIZ" diff --name-only --no-renames --diff-filter=d -z "${2:?falta el SHA}" HEAD -- "${carpetas[@]}" >"$lista.git"
+  if [[ ! -s $lista.git ]]; then echo "El PR no modifica ficheros de ${carpetas[*]}"; rm "$lista.git"; exit 0; fi
 else
-  git -C "$RAIZ" ls-files -z --cached --others --exclude-standard -- "$carpeta" >"$lista.git"
+  git -C "$RAIZ" ls-files -z --cached --others --exclude-standard -- "${carpetas[@]}" >"$lista.git"
 fi
 objetivos=()
 while IFS= read -r -d '' f; do
@@ -47,7 +48,7 @@ while IFS= read -r -d '' f; do
   elif [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "BLOQUEA: $f está en Git pero no en disco"; exit 1; fi
 done < <(sort -zu "$lista.git")
 rm "$lista.git"
-if ((${#objetivos[@]} == 0)); then echo "BLOQUEA: $carpeta/ no tiene ficheros que analizar"; exit 1; fi
+if ((${#objetivos[@]} == 0)); then echo "BLOQUEA: ${carpetas[*]} no tiene ficheros que analizar"; exit 1; fi
 printf '%s\0' "${objetivos[@]}" >"$lista"
 
 informe="$SALIDA/semgrep-$modo.json"
