@@ -25,7 +25,7 @@ El repositorio contiene una API segura, su gemela vulnerable, un pipeline que bl
 |---|---|---|---|
 | 01 | Pipeline DevSecOps | Todos los controles activos y obligatorios para fusionar. La ejecución más larga hasta el 2026-12-28 duró 4 min 7 s, con un límite de 15. ZAP cubre 12 de 12 operaciones | [security/](security/README.md) |
 | 02 | VAPT y remediación | 10 de 10 tipos explotados y corregidos, cada uno con prueba de ataque y de uso legítimo | [Informe en PDF](docs/vapt/informe-vapt.pdf) · [lab/](lab/README.md) |
-| 03 | Hardening de AWS | Plan de 457 recursos sin errores. Checkov: 420 aprobados, 0 fallos y 100 omisiones con motivo. Una versión reducida, de 206 recursos, se desplegó en AWS, se verificó y se retiró. El bucket inmutable y sus claves se eliminan al vencer su retención de un día | [infra/](infra/README.md) |
+| 03 | Hardening de AWS | Plan de 457 recursos sin errores. Checkov: 420 aprobados, 0 fallos y 100 omisiones con motivo. Una versión reducida, de 206 recursos, se desplegó en AWS, se verificó y [se eliminó](infra/evidence/aws-demo/destroy.txt). Sus siete claves están en espera de borrado, sin costo, hasta el 2027-01-05 | [infra/](infra/README.md) |
 | 04 | Detección y respuesta | 5 reglas Sigma ejecutadas contra eventos de prueba y playbook ensayado en un AWS simulado: 37 comprobaciones ejecutadas y 5 solo de sintaxis | [detection/](detection/README.md) · [ir/](ir/README.md) |
 | 05 | Documentación | Este README, 9 ADR y la [bitácora de IA](docs/ia/bitacora.md) | [docs/](docs/) |
 | Bonus | Entorno en un comando | `make up` levanta la API segura y el laboratorio | [Puesta en marcha](#puesta-en-marcha) |

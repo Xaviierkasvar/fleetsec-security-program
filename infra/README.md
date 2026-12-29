@@ -264,12 +264,14 @@ La primera vez termina con código 3: quedan las 7 CMK, que cuestan unos 0,23 US
 
 El 2026-12-28 tardó 35 minutos. Terraform agotó 20 esperando la baja del servicio de ECS, que AWS ya daba por inactivo, y el script completó el borrado en el segundo intento.
 
+El segundo `down` se ejecutó el 2026-12-29 a las 04:55 UTC, cinco minutos después de vencer la retención, y terminó con código 0. Eliminó el bucket, con sus 172 versiones de objetos, y programó el borrado de las 7 CMK para el 2027-01-05. [destroy.txt](evidence/aws-demo/destroy.txt) recoge el antes, la salida y una consulta posterior a AWS.
+
 Tras el segundo `down` quedan, sin costo:
 
 - Las 7 CMK en espera de borrado durante 7 días. AWS [no las cobra](https://aws.amazon.com/kms/pricing/) en ese estado.
 - Los roles vinculados que AWS crea para RDS, ElastiCache, ECS y ELB, y las definiciones de tarea inactivas.
 
-Se puede volver a desplegar sin esperar: el estado conserva el bucket y los alias de KMS quedan libres.
+Se puede volver a desplegar sin esperar, también entre los dos `down`: los alias de KMS quedan libres y, si el bucket sigue retenido, el estado lo conserva.
 
 Destruir también deja **sin configurar cuatro ajustes de la cuenta, aunque estuvieran activos antes**: política de contraseñas, bloqueo de acceso público de S3, cifrado EBS por defecto e IMDSv2 por defecto. Por eso conviene una cuenta sin otros usos. Además, `down` borra el grupo de registros `RDSOSMetrics` si no queda ninguna instancia RDS en la región, y el bucket de evidencias pasa su último día sin su política ni su bloqueo de acceso público, aunque sigue siendo privado.
 
