@@ -83,11 +83,13 @@ def test_redaccion_en_todos_los_niveles(registros, nivel, nombre):
         "Authorization: Basic dXN1YXJpbzpjbGF2ZQ==",
         f"redis://:{'clave-ficticia'}@redis:6379/0",
         "'password': 'frase con varios espacios'",
+        '{"full_name": "Persona Ficticia"}',
+        "nombre_completo='Persona Ficticia'",
     ],
 )
 def test_variantes_de_formato(texto):
     salida = redact(texto)
-    for resto in ("555", "023", "ficticia%40", "dXN1", "clave-ficticia", "varios"):
+    for resto in ("555", "023", "ficticia%40", "dXN1", "clave-ficticia", "varios", "Persona"):
         assert resto not in salida
 
 
