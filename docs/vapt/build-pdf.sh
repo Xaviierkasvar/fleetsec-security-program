@@ -14,6 +14,9 @@ cat > .header.tex <<'TEX'
 \usepackage{etoolbox}
 \AtBeginEnvironment{longtable}{\footnotesize}
 \sloppy
+% Cada sección empieza en página nueva: el resumen ejecutivo ocupa la suya.
+\usepackage{titlesec}
+\newcommand{\sectionbreak}{\clearpage}
 TEX
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/data" -w /data "$IMG" \
   informe-vapt.md \
