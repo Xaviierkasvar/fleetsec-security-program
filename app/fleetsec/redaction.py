@@ -9,7 +9,7 @@ from urllib.parse import unquote_plus
 
 _CLAVES = (
     r"password|passwd|pwd|contrase(?:ñ|n)a|clave|access_token|refresh_token|token|jwt|authorization|"
-    r"api[_-]?key|secret|signing_key|national_id|cedula|cédula|phone|telefono|teléfono|cookie|"
+    r"api[_-]?key|secret|signing_key|full_name|nombre_completo|national_id|cedula|cédula|phone|telefono|teléfono|cookie|"
     # Cortas: solo como palabra propia, para no tapar passenger, compass o shipping.
     r"(?<![A-Za-z])(?:pass|pin)(?![A-Za-z])"
 )
