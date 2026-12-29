@@ -12,7 +12,7 @@
 | 3 | Rotar claves IAM, secretos y credenciales de BD alcanzables | Credenciales expuestas | M | Plataforma | Ninguna credencial anterior a T0 activa |
 | 4 | MFA obligatorio en todo acceso humano, impuesto por política | Entrada solo con contraseña | S | Seguridad | Regla de Config conforme; acceso sin MFA denegado |
 | 5 | Eliminar el acceso a consola de cuentas de servicio y prohibirlo con SCP | Puerta trasera en `svc-monitoring` | S | Seguridad / Plataforma | `CreateLoginProfile` denegado en prueba |
-| 6 | Ampliar la SCP a `StopLogging`, `UpdateTrail` y `PutEventSelectors` | Anti-forense | S | Seguridad | Las cuatro acciones denegadas en prueba |
+| 6 | Ampliar la SCP a `StopLogging`, `UpdateTrail` y `PutEventSelectors`, y asociarla a la OU de producción | Anti-forense | S | Seguridad | Las cuatro acciones denegadas en prueba desde la cuenta |
 | 7 | Avisar por hallazgos de acceso IAM **también con severidad Medium**, con guardia asignada | Alerta sin respuesta | S | Seguridad | Simulacro con acuse dentro del objetivo |
 | 8 | Restringir la salida a Internet desde subredes internas | 49 GB hacia Tor | M | Plataforma | Destino no permitido bloqueado en prueba |
 
