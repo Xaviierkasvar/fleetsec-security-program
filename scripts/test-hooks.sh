@@ -18,7 +18,7 @@ scan() {
   gitleaks dir --no-banner --exit-code 7 --config "$root/.gitleaks.toml" "$1" || codigo=$?
   case $codigo in 0) return 0 ;; 7) return 1 ;; *) return 2 ;; esac
 }
-mkdir "$tmp"/{aws,jwt,firma,tipo,defecto,campo,nombres,db,env,compose,refs,clean}
+mkdir "$tmp"/{aws,jwt,firma,tipo,defecto,campo,nombres,db,env,compose,crlf,props,ruta,refs,clean}
 rnd() { python3 -c "import secrets,sys;print(''.join(secrets.choice(sys.argv[1]) for _ in range(int(sys.argv[2]))))" "$1" "$2"; }
 b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
 echo "key = \"AKIA$(rnd ABCDEFGHIJKLMNOPQRSTUVWXYZ234567 16)\"" > "$tmp/aws/a.py"
@@ -31,6 +31,9 @@ echo 'obligatorias = ["JWT_SIGNING_KEY", "WEBHOOK_ALLOWED_HOSTS"]' > "$tmp/nombr
 echo "url = \"postgresql://app:$(rnd abcdefXYZ0123456789 16)@db:5432/x\"" > "$tmp/db/a.py"
 echo "APP_DB_PASSWORD=Flota.$(rnd abcdef 8)" > "$tmp/env/.env"
 printf 'environment:\n  POSTGRES_PASSWORD: Flota.%s\n' "$(rnd abcdef 8)" > "$tmp/compose/compose.yml"
+printf 'MYSQL_ROOT_PASSWORD=Flota.%s\r\n' "$(rnd abcdef 8)" > "$tmp/crlf/.env"
+printf 'db.password=Flota.%s\n' "$(rnd abcdef 8)" > "$tmp/props/app.properties"
+printf 'DB_PASSWORD: /run/secrets/clave-bd\n' > "$tmp/ruta/app.yml"
 printf 'environment:\n  POSTGRES_PASSWORD: ${DB_PASSWORD:?falta}\n  JWT_SIGNING_KEY: ${JWT_SIGNING_KEY}\n' > "$tmp/refs/compose.yml"
 echo 'url = os.environ["DATABASE_URL"]' > "$tmp/clean/a.py"
 expect 1 "clave AWS rechazada" scan "$tmp/aws"
@@ -43,6 +46,9 @@ expect 0 "lista de nombres de variables aceptada" scan "$tmp/nombres"
 expect 1 "contraseña de BD rechazada" scan "$tmp/db"
 expect 1 "contraseña de BD sin comillas en .env rechazada" scan "$tmp/env"
 expect 1 "contraseña de BD sin comillas en Compose rechazada" scan "$tmp/compose"
+expect 1 "contraseña root de BD con fin de línea de Windows rechazada" scan "$tmp/crlf"
+expect 1 "contraseña de BD en .properties rechazada" scan "$tmp/props"
+expect 0 "ruta a un secreto montado aceptada" scan "$tmp/ruta"
 expect 0 "referencias a variables en Compose aceptadas" scan "$tmp/refs"
 expect 0 "código limpio aceptado" scan "$tmp/clean"
 echo 'arreglos varios' > "$tmp/bad"; echo 'feat(app): agrega login' > "$tmp/good"

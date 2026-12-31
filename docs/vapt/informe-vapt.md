@@ -93,7 +93,7 @@ un token de conductor (PR:L).
     - Contextual `CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H` = **8.8 (High)** (la búsqueda exige token de conductor).
 - **OWASP 2021:** A03 Injection.
 - **Impacto C/I/D:** Confidencialidad **alta** (lectura de credenciales) e Integridad **alta** (se modificó un registro), ambas demostradas. Disponibilidad **alta** por deducción: la misma vía admite borrar, y no se ejecutó. **Ley 1581:** art. 4(g) seguridad y 4(h) confidencialidad: exposición de datos de todos los conductores.
-- **PoC:** `lab/exploits/v01_sqli.py` — `GET /drivers/search?q=` con `zzz' UNION SELECT id, email || '|' || password FROM users-- -` para leer credenciales, y `zzz'; UPDATE users SET full_name=… WHERE email=…-- -` para modificar un usuario creado por la prueba.
+- **PoC:** `lab/exploits/v01_sqli.py` — `GET /drivers/search?q=` con `zzz' UNION SELECT id, email || '|' || password FROM users-- -` para leer credenciales, y `z'; UPDATE users SET full_name='X' WHERE id=…-- -` para modificar un usuario creado por la prueba.
 - **Flujo legítimo comprobado:** `GET /drivers/search?q=Ana` encuentra a Ana Ficticia (200).
 - **Evidencia:** `evidence/v01_sqli.txt` · `evidence/v01_sqli.secure.txt`.
 - **Remediación real** (`app/fleetsec/repositories.py`): consulta por ORM con parámetros enlazados y escape del comodín — `select(User).where(User.role == "driver", User.full_name.icontains(texto, autoescape=True)).limit(50)`.
@@ -262,7 +262,7 @@ un token de conductor (PR:L).
 - **PoC:** `lab/exploits/v08_pii_logs.py` — tras un registro con datos marcados, se leen los logs del servicio atacado (`POC_LOG_CMD`), se comprueba **primero** que contienen el id del usuario recién creado y luego se buscan cédula, teléfono, correo y contraseña. Después se envían los mismos datos en una URL, que sí se registra.
 - **Flujo legítimo comprobado:** el registro responde 201 y su id aparece en los logs del objetivo (si no, el resultado es ERROR, nunca BLOQUEADO).
 - **Evidencia:** `evidence/v08_pii_logs.txt` · `evidence/v08_pii_logs.secure.txt` (el alta no registra PII, y la línea de la URL aparece con los valores redactados).
-- **Remediación real** (`app/fleetsec/redaction.py`, `logging_config.py`): formateador en el manejador raíz, común a todos los niveles, que redacta tokens, cabeceras de autorización, credenciales en URL, correos, teléfonos y cédulas, en mensaje, argumentos y `query` (con decodificación múltiple). **Límite:** un nombre propio solo se oculta en la búsqueda de conductores o junto a una clave como `full_name`; en texto libre no se reconoce.
+- **Remediación real** (`app/fleetsec/redaction.py`, `logging_config.py`): formateador en el manejador raíz, común a todos los niveles, que redacta tokens, cabeceras de autorización, credenciales en URL, correos, teléfonos y cédulas, en mensaje, argumentos y `query` (con decodificación múltiple). **Límite:** un nombre propio solo se oculta en la búsqueda de conductores o junto a una clave como `full_name`, si va entre comillas o como parámetro de la URL; en texto libre no se reconoce.
 - **Antes** (`lab/vulnerable/app/main.py`, `register`) **y después:**
 
   ```python

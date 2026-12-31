@@ -59,11 +59,11 @@ semgrep: ## Analiza app/ y comprueba que las reglas detectan los fallos de lab/
 sca: ## Analiza las dependencias con Trivy
 	./security/tools/sca.sh dependencias
 
-dast: ## Ejecuta ZAP con sesión iniciada. Requiere el entorno detenido
+dast: ## Ejecuta ZAP con sesión iniciada
 	docker build -q -t fleetsec-app:local app
 	./security/zap/run.sh
 
 report: ## Regenera el informe VAPT en PDF
 	./docs/vapt/build-pdf.sh
 
-verify: secrets gates semgrep sca test sigma ir-rehearsal dast iac ## Ejecuta los controles locales, salvo la imagen y el SBOM. Requiere el entorno detenido
+verify: secrets gates semgrep sca test sigma ir-rehearsal dast iac ## Ejecuta los controles locales, salvo la imagen y el SBOM

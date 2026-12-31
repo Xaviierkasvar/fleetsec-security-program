@@ -71,7 +71,7 @@ Trivy clasifica los paquetes de Debian con la severidad que les da Debian, y otr
 
 `jwt-algoritmos-no-fijos`, `sql-interpolado`, `pii-en-logs` y `xml-inseguro`, cada una con casos positivos y negativos. El ruleset público se fija por commit en `semgrep/ruleset.lock` y se descarga al ejecutar, porque su licencia limita la redistribución. Dependabot no lo actualiza: hay que hacerlo a mano.
 
-**Alcance.** Semgrep analiza `app/`, los gates y los scripts de `infra/` y `ir/`. Quedan fuera las pruebas y los PoC de `lab/exploits/`, que construyen ataques a propósito, y `lab/vulnerable/`, que se analiza aparte en `sast-lab`. `sca` tampoco incluye `lab/`.
+**Alcance.** Semgrep analiza `app/`, los gates y los scripts de `infra/` y `ir/`. Quedan fuera las pruebas y los PoC de `lab/exploits/`, que construyen ataques a propósito, y `lab/vulnerable/`, que se analiza aparte en `sast-lab`. Tampoco se analizan `docs/vapt/cvss_scores.py` ni las políticas de `infra/checkov/`. `sca` tampoco incluye `lab/`.
 
 SAST no ve todas las fallas del laboratorio. `lab-expected.yaml` declara siete que no detecta, el motivo y qué control las cubre.
 
@@ -104,7 +104,7 @@ El entorno de staging es efímero: ZAP escanea la misma imagen que analiza `imag
 - En un PR, los scripts, las reglas, las supresiones y las solicitudes de break-glass salen de `main`. Las pruebas de los gates y de las reglas, y `sast-lab`, usan la versión del PR, en jobs sin ningún otro gate y sin compartir caché con ellos.
 - `dast` toma de `main` también Compose y las contraseñas de prueba: del PR solo ejecuta la imagen, en su contenedor. Una variable, un servicio o un cambio de `app/db-init` se fusionan antes que el código que los necesita.
 - Las cachés quedan fuera del repositorio. Se rechaza todo archivo en `.main` o `reports/`, con los que un PR podría aportar una base de vulnerabilidades falsa u ocultar código.
-- **Límites de Gitleaks:** no revisa mensajes de commit, archivos en UTF-16, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Las contraseñas de BD y claves JWT sin comillas solo se reconocen por su nombre en archivos de configuración (`.env`, YAML, Dockerfile y similares) y con 8 caracteres o más; en otros archivos depende de la entropía.
+- **Límites de Gitleaks:** no revisa mensajes de commit, archivos en UTF-16, etiquetas, nombres de archivo ni archivos comprimidos, y su configuración por defecto omite imágenes, `node_modules` y otros formatos. Las contraseñas de BD y claves JWT sin comillas solo se reconocen por su nombre en archivos de configuración (`.env`, YAML, Dockerfile y similares) y con 8 caracteres o más; en otros archivos depende de la entropía. Tampoco se reconocen `ENV CLAVE valor` sin `=`, los argumentos en línea (`docker run -e`, `PGPASSWORD=… psql`), el YAML en una sola línea ni los pares `name:`/`value:`.
 - **Límite:** el archivo del workflow sí es el del PR, así que un cambio en `.github/` puede saltarse los gates. También salen del PR los scripts y la política de Checkov de `infra/`. Lo cubre la revisión obligatoria de CODEOWNERS, que solo es independiente si la hace otra persona.
 
 ### Cambiar el pipeline
