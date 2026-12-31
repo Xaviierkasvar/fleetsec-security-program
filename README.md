@@ -6,7 +6,7 @@ Prueba técnica de Ingeniero de Ciberseguridad para Simon Movilidad. FleetSec S.
 
 El repositorio contiene una API segura, su gemela vulnerable, un pipeline que bloquea fallos, la infraestructura AWS en Terraform y la respuesta al incidente. **Todos los datos, usuarios y credenciales son ficticios.**
 
-**Video de sustentación:** pendiente de grabar. El enlace irá aquí.
+**Video de sustentación:** [YouTube, no listado, 7:27](https://youtu.be/Q51VDDyB7-4). Muestra la arquitectura, el pipeline y dos vulnerabilidades explotadas y corregidas. La respuesta al incidente está en [ir/](ir/).
 
 ## Contenido
 
