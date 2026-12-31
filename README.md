@@ -29,7 +29,7 @@ El repositorio contiene una API segura, su gemela vulnerable, un pipeline que bl
 | 04 | Detección y respuesta | 5 reglas Sigma ejecutadas contra eventos de prueba y playbook ensayado en un AWS simulado: 41 comprobaciones ejecutadas y 5 solo de sintaxis | [detection/](detection/README.md) · [ir/](ir/README.md) |
 | 05 | Documentación | Este README, 9 ADR y la [bitácora de IA](docs/ia/bitacora.md) | [docs/](docs/) |
 | Bonus | Entorno en un comando | `make up` levanta la API segura y el laboratorio | [Puesta en marcha](#puesta-en-marcha) |
-| Bonus | Hallazgos adicionales | 4 más: inyección de comandos, deserialización insegura, autorización ausente y CORS abierto | [Informe](docs/vapt/informe-vapt.md#hallazgos-adicionales-bonus) |
+| Bonus | Hallazgos adicionales | 4 más: inyección de comandos, deserialización insegura, autorización ausente y CORS abierto | [Informe](docs/vapt/informe-vapt.md#hallazgos-adicionales) |
 
 La prueba de que los controles bloquean son [siete PR con un fallo deliberado](security/README.md#evidencia-de-que-cada-gate-bloquea), uno por cada control de seguridad principal.
 
