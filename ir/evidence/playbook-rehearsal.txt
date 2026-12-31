@@ -39,7 +39,7 @@ OK       [0.r] Retirar el congelamiento y comprobar que ya no está asociado
 Comprobaciones adicionales:
 OK       [48h] HUNT_START es T0 menos 48 horas
 OK       [scp] La SCP asociada deniega deshacer la contención y exime al rol de respuesta
-    181 acciones del atacante denegadas, 12 de ellas de los rollback; 195 permitidas al rol de respuesta; 28 legítimas sin afectar; 4629 de 10240 caracteres
+    196 acciones del atacante denegadas, 12 de ellas de los rollback; 210 permitidas al rol de respuesta; 28 legítimas sin afectar; 4985 de 10240 caracteres
 OK       [neg-scp] La comprobación rechaza una SCP que permite iam:Detach* y iam:Delete*
 OK       [neg-prefijo] 5.v falla si no se copió ningún registro de CloudTrail
 

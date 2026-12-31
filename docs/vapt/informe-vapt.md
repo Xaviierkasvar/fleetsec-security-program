@@ -2,7 +2,7 @@
 title: "Informe VAPT — API FleetSec"
 subtitle: "Evaluación de seguridad de aplicaciones y remediación verificada"
 author: "Programa de Seguridad FleetSec"
-date: "2026-12-29"
+date: "2026-12-31"
 lang: es
 ---
 
@@ -55,7 +55,7 @@ función que atacaban.
 - **Entorno:** laboratorio local. Ningún ataque sale de él. La única petición externa
   es legítima: el flujo permitido de V-03 consulta `http://example.com/`.
 - **Enfoque:** caja gris, con cuentas de prueba de conductor y de administrador.
-- **Fecha:** 2026-12-29, última ejecución.
+- **Fecha:** 2026-12-31, última ejecución.
 
 **Reproducibilidad y evidencia.** Cada prueba se ejecuta con un único comando y
 deja su evidencia versionada en `lab/exploits/evidence/`, la carpeta a la que se
@@ -396,7 +396,7 @@ remediadas en `app/`. Las funciones de X-01 y X-02 se eliminaron. Se comprueba c
 dos tipos de prueba:
 
 - **Unitaria:** `make test` — 356 pruebas en verde (incluye `tests/security/`).
-- **De extremo a extremo (2026-12-29):**
+- **De extremo a extremo (2026-12-31):**
   - Copia vulnerable -> **14/14 EXPLOTADO** (`evidence/lab.md`).
   - Versión corregida -> **12/14 BLOQUEADO + 2 N/A, 0 ERROR** (`evidence/secure.md`).
 

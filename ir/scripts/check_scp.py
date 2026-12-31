@@ -33,6 +33,7 @@ ATTACK = {
         ssm:CreateAssociation ssm:CreateAssociationBatch ssm:UpdateAssociation ssm:StartAssociationsOnce
         ssm:RegisterTaskWithMaintenanceWindow ssm:UpdateMaintenanceWindowTask ssm:UpdateDocument
         codebuild:StartBuild codebuild:StartBuildBatch codebuild:UpdateProject
+        s3:PutObjectAcl ecs:DeleteTaskDefinitions securityhub:CreateAutomationRule securityhub:BatchUpdateFindings
         ec2-instance-connect:SendSSHPublicKey ecs:ExecuteCommand
         ec2:RunInstances ec2:StartInstances ec2:CreateFleet ec2:RequestSpotInstances ec2:RequestSpotFleet ec2:CreateLaunchTemplateVersion
         ec2:ModifyLaunchTemplate autoscaling:CreateAutoScalingGroup autoscaling:UpdateAutoScalingGroup
