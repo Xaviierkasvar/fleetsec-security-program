@@ -203,7 +203,7 @@ Que esté asociada no prueba que bloquee. Probar el efecto desde un rol de admin
 
 La propagación no es inmediata: repetir hasta obtener ambos resultados antes de confiar en los pasos 1 a 3.
 
-**Riesgo:** detiene despliegues y administración: IAM, instancias, SSM, tareas ECS lanzadas por canalizaciones o programadas, imágenes de ECR, Lambda y alarmas. Los usuarios tampoco pueden cambiar su contraseña ni su MFA. Avisar a Plataforma antes. Las SCP no afectan a los roles vinculados a servicios: el autoescalado y los servicios ECS ya desplegados siguen funcionando.
+**Riesgo:** detiene despliegues y administración: IAM, instancias, SSM, tareas ECS lanzadas por canalizaciones o programadas, imágenes de ECR, compilaciones de CodeBuild, Lambda, cargas a S3 que fijan una ACL y alarmas. Los usuarios tampoco pueden cambiar su contraseña ni su MFA. Avisar a Plataforma antes. Las SCP no afectan a los roles vinculados a servicios: el autoescalado y los servicios ECS ya desplegados siguen funcionando.
 
 **Lo que no cubre:** no corta las lecturas ni la descarga de datos, no impide asumir roles que ya existen, no detiene código que ya corre en servicios con un rol asignado y no afecta a la cuenta de administración ni a identidades de otras cuentas. Un administrador sin identificar sigue pudiendo leer hasta que pase por los pasos 1 a 3.
 
