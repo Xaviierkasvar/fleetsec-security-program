@@ -107,7 +107,7 @@ aws iam list-users --query "Users[?CreateDate>='$HUNT_START'].[UserName,CreateDa
 aws iam list-roles --query "Roles[?CreateDate>='$HUNT_START'].[RoleName,CreateDate]" --output text | tee "$WORK/new-roles.txt"
 ```
 
-**Decisión:** añadir a `COMPROMISED_USERS` el usuario del hallazgo y cada usuario IAM que aparezca en 0.1 o 0.2, y a `COMPROMISED_ROLES` cada rol asumido. **Si la identidad inicial no aparece, no se declara contenido el incidente.** Si es root: cambiar contraseña, eliminar claves y renovar MFA desde la consola; ni las políticas IAM ni el paso 2 afectan a root.
+**Decisión:** añadir a `COMPROMISED_USERS` el usuario del hallazgo y cada usuario IAM que aparezca en 0.1 o 0.2, y a `COMPROMISED_ROLES` cada rol asumido. **Si la identidad inicial no aparece, no se declara contenido el incidente.** Si es root: cambiar contraseña, eliminar claves y renovar MFA desde la consola; ni las políticas IAM ni el paso 2 afectan a root. La SCP de 0.4 también frena a root en IAM: si ya está puesta, eliminar sus credenciales desde la cuenta de administración con la gestión centralizada de acceso root.
 
 ```bash
 # [0.3] Ampliar el alcance con lo hallado
@@ -145,20 +145,22 @@ jq -nc --arg role "$IR_ROLE_ARN" --arg trail "arn:aws:s3:::$TRAIL_BUCKET" --arg 
     "ec2:DeleteSnapshot","ec2:DeleteVolume","ec2:DetachVolume","ec2:ModifySnapshot*","ec2:UnlockSnapshot","ec2:ModifyImageAttribute",
     "rds:ModifyDB*SnapshotAttribute","ec2:DeleteFlowLogs","ec2-instance-connect:Send*",
     "autoscaling:AttachInstances","autoscaling:Create*","autoscaling:UpdateAutoScalingGroup",
-    "ssm:SendCommand","ssm:StartSession","ssm:StartAutomationExecution",
+    "ssm:SendCommand","ssm:StartSession","ssm:ResumeSession","ssm:StartAutomationExecution","ssm:CreateAssociation*","ssm:UpdateAssociation",
+    "ssm:StartAssociationsOnce","ssm:RegisterTaskWithMaintenanceWindow","ssm:UpdateMaintenanceWindow*","ssm:UpdateDocument*",
+    "codebuild:StartBuild*","codebuild:UpdateProject","ecs:DeleteTaskDefinitions",
     "ecs:Register*TaskDefinition","ecs:RunTask","ecs:StartTask","ecs:Create*","ecs:UpdateService*","ecs:UpdateDaemon","ecs:ExecuteCommand",
     "ecr:PutImage","ecr:SetRepositoryPolicy","lambda:Create*","lambda:UpdateFunction*","lambda:Add*Permission",
     "route53resolver:AssociateFirewall*","route53resolver:CreateFirewall*","route53resolver:DeleteFirewall*",
     "route53resolver:DisassociateFirewall*","route53resolver:ImportFirewall*","route53resolver:UpdateFirewall*"]},
   {Sid:"FreezeDataAndDetection",Effect:"Deny",Resource:"*",Condition:$exceptIR,Action:[
-    "s3:DeleteBucket","s3:Delete*Policy","s3:Put*Policy","s3:PutBucketAcl","s3:Put*PublicAccessBlock","s3:PutBucketObjectLockConfiguration",
+    "s3:DeleteBucket","s3:Delete*Policy","s3:Put*Policy","s3:PutBucketAcl","s3:PutObjectAcl","s3:Put*PublicAccessBlock","s3:PutBucketObjectLockConfiguration",
     "s3:PutLifecycleConfiguration","s3:PutReplicationConfiguration","s3:PutEncryptionConfiguration","s3:PutBucketVersioning",
     "s3:BypassGovernanceRetention","s3:CreateAccess*",
     "kms:PutKeyPolicy","kms:ScheduleKeyDeletion","kms:DisableKey*","kms:DeleteImportedKeyMaterial","kms:DeleteAlias","kms:UpdateAlias","kms:ReplicateKey",
     "cloudtrail:Delete*","cloudtrail:Put*","cloudtrail:Stop*","cloudtrail:Update*",
     "guardduty:ArchiveFindings","guardduty:Create*","guardduty:Delete*","guardduty:Disassociate*","guardduty:Stop*","guardduty:Update*",
     "config:Delete*","config:Stop*","config:PutConfigurationRecorder","config:PutDeliveryChannel","config:PutRetentionConfiguration",
-    "securityhub:BatchDisable*","securityhub:Disable*","securityhub:Disassociate*","access-analyzer:Delete*",
+    "securityhub:BatchDisable*","securityhub:BatchUpdateFindings","securityhub:CreateAutomationRule*","securityhub:Disable*","securityhub:Disassociate*","access-analyzer:Delete*",
     "logs:DeleteLogGroup","logs:DeleteLogStream","logs:DeleteMetricFilter","logs:DeleteSubscriptionFilter","logs:PutMetricFilter","logs:PutRetentionPolicy",
     "cloudwatch:DeleteAlarms","cloudwatch:DisableAlarmActions","cloudwatch:PutMetricAlarm","cloudwatch:PutAlarmMuteRule","cloudwatch:SetAlarmState",
     "events:DeleteRule","events:DisableRule","events:PutRule","events:PutTargets","events:RemoveTargets",
@@ -168,7 +170,8 @@ jq -nc --arg role "$IR_ROLE_ARN" --arg trail "arn:aws:s3:::$TRAIL_BUCKET" --arg 
   {Sid:"ProtectEvidence",Effect:"Deny",Condition:$exceptIR,Action:["s3:Delete*","s3:Put*"],
     Resource:[$trail,$trail+"/*",$evidence,$evidence+"/*"]}]}' > "$WORK/scp-freeze.json"
 SESSION_ROLE=$(jq -r '.Arn | select(contains(":assumed-role/")) | split("/")[1]' "$WORK/caller.json")
-if [[ ! "$IR_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]] || [ "$SESSION_ROLE" != "${IR_ROLE_ARN##*/}" ]; then
+if [[ ! "$IR_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]] || [ "$SESSION_ROLE" != "${IR_ROLE_ARN##*/}" ] \
+  || [ "$(jq -r .Account "$WORK/caller.json")" != "$(cut -d: -f5 <<<"$IR_ROLE_ARN")" ]; then
   echo "IR_ROLE_ARN no es el rol que ejecuta la respuesta ($SESSION_ROLE): la SCP lo bloquearía"; false
 elif [ "$(wc -m < "$WORK/scp-freeze.json")" -gt 10240 ]; then
   echo "La SCP supera 10.240 caracteres"; false
@@ -202,7 +205,7 @@ La propagación no es inmediata: repetir hasta obtener ambos resultados antes de
 
 **Riesgo:** detiene despliegues y administración: IAM, instancias, SSM, tareas ECS lanzadas por canalizaciones o programadas, imágenes de ECR, Lambda y alarmas. Los usuarios tampoco pueden cambiar su contraseña ni su MFA. Avisar a Plataforma antes. Las SCP no afectan a los roles vinculados a servicios: el autoescalado y los servicios ECS ya desplegados siguen funcionando.
 
-**Lo que no cubre:** no corta las lecturas ni la descarga de datos, no impide asumir roles que ya existen y no afecta a la cuenta de administración ni a identidades de otras cuentas. Un administrador sin identificar sigue pudiendo leer hasta que pase por los pasos 1 a 3.
+**Lo que no cubre:** no corta las lecturas ni la descarga de datos, no impide asumir roles que ya existen, no detiene código que ya corre en servicios con un rol asignado y no afecta a la cuenta de administración ni a identidades de otras cuentas. Un administrador sin identificar sigue pudiendo leer hasta que pase por los pasos 1 a 3.
 
 **Rollback:** es el último de todos. Retirarla antes devuelve al atacante la capacidad de deshacer la contención. Si un despliegue urgente no puede esperar, lo ejecuta el rol de respuesta.
 

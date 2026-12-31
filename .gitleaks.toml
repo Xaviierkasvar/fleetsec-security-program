@@ -20,9 +20,14 @@ keywords = ["password", "passwd", "pwd"]
 id = "fleetsec-config-unquoted"
 description = "Contraseña de BD o clave JWT sin comillas en un archivo de configuración"
 path = '''(?i)(?:(?:^|/)\.env[^/]*|(?:^|/)[^/]*dockerfile[^/]*|\.(?:env|ya?ml|properties|conf|cfg|ini|sh|tfvars))$'''
-regex = '''(?im)^[ \t]*(?:-[ \t]*|export[ \t]+|ENV[ \t]+|ARG[ \t]+)?\w*(?:(?:db|database|postgres|pg|mysql|rds)_?(?:password|passwd|pwd)|(?:jwt|signing)_?(?:\w*_)?(?:key|secret))[ \t]*[:=][ \t]*([^"'\s${}<>()\[\]#|&*!][^"'\s${}<>()]{7,})[ \t]*(?:#.*)?$'''
+regex = '''(?im)^[ \t]*(?:-[ \t]*|export[ \t]+|ENV[ \t]+|ARG[ \t]+)?\w*(?:(?:db|database|postgres|pg|mysql|rds)[_.]?(?:\w+_)?(?:password|passwd|pwd)|(?:jwt|signing)_?(?:\w*_)?(?:key|secret))[ \t]*[:=][ \t]*([^"'\s${}<>()\[\]#|&*!][^"'\s${}<>()]{7,})[ \t]*(?:#.*)?\r?$'''
 secretGroup = 1
 keywords = ["password", "passwd", "pwd", "jwt", "signing"]
+
+  [[rules.allowlists]]
+  description = "Referencias a un secreto, no su valor"
+  regexTarget = "secret"
+  regexes = ['''^/(?:run|etc|var)/[\w./-]+$''', '''^arn:aws[\w-]*:(?:secretsmanager|ssm):''', '''^var\.\w+$''']
 
 [[rules]]
 id = "fleetsec-jwt-signing-key"

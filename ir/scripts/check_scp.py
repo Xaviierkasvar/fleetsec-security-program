@@ -29,7 +29,11 @@ ATTACK = {
         iam:AddRoleToInstanceProfile iam:UpdateAccountPasswordPolicy iam:DeleteAccountPasswordPolicy rolesanywhere:CreateTrustAnchor
         rolesanywhere:CreateProfile rolesanywhere:UpdateTrustAnchor sso:CreateInstance sso:CreateAccountAssignment
         lambda:UpdateFunctionCode lambda:AddPermission lambda:CreateFunctionUrlConfig
-        ssm:SendCommand ssm:StartSession ssm:StartAutomationExecution ec2-instance-connect:SendSSHPublicKey ecs:ExecuteCommand
+        ssm:SendCommand ssm:StartSession ssm:StartAutomationExecution ssm:ResumeSession
+        ssm:CreateAssociation ssm:CreateAssociationBatch ssm:UpdateAssociation ssm:StartAssociationsOnce
+        ssm:RegisterTaskWithMaintenanceWindow ssm:UpdateMaintenanceWindowTask ssm:UpdateDocument
+        codebuild:StartBuild codebuild:StartBuildBatch codebuild:UpdateProject
+        ec2-instance-connect:SendSSHPublicKey ecs:ExecuteCommand
         ec2:RunInstances ec2:StartInstances ec2:CreateFleet ec2:RequestSpotInstances ec2:RequestSpotFleet ec2:CreateLaunchTemplateVersion
         ec2:ModifyLaunchTemplate autoscaling:CreateAutoScalingGroup autoscaling:UpdateAutoScalingGroup
         ec2:AssociateIamInstanceProfile ec2:ReplaceIamInstanceProfileAssociation ec2:ModifyInstanceMetadataOptions
